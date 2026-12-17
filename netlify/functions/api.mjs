@@ -147,7 +147,7 @@ function cookie(token, maxAge) {
 async function handle(request, context) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/?/, "").replace(/\/+$/, "");
-  const env = context.environment?.variables || process.env;
+  const env = process.env;
 
   if (["POST", "PUT", "DELETE", "PATCH"].includes(request.method) &&
       ["login", "logout", "content"].includes(path)) {
@@ -160,12 +160,11 @@ async function handle(request, context) {
   }
 
   if (request.method === "GET" && path === "content") {
-    try {
-      return json(await readContent(env), 200, { "cache-control": "public, max-age=60" });
-    } catch {
-      return json({ initialized: false, services: [], portfolio: [], socialLinks: [] });
-    }
-  }
+   try {
+  return json(await readContent(env), 200, { "cache-control": "public, max-age=60" });
+} catch {
+  return json({ error: "تعذر تحميل محتوى الموقع" }, 503);
+}
 
   if (request.method === "POST" && path === "login") {
     const body = await request.json().catch(() => ({}));
