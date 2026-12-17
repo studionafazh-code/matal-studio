@@ -1,8 +1,0 @@
-.env*
-.dev.vars*
-*.pem
-serviceAccount*.json
-firebase-adminsdk-*.json
-node_modules/
-.wrangler/
-.DS_Store
