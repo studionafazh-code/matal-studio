@@ -465,7 +465,7 @@
         </div>
         <div>
           <label class="block text-sm font-medium mb-1">رابط الصورة *</label>
-          <input id="service-image" type="url" required dir="ltr" placeholder="https://example.com/image.jpg" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+          <input id="service-image" type="text" required dir="ltr" placeholder="https://example.com/image.jpg أو mock:web" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
         </div>
         <div class="flex gap-3 pt-2">
           <button type="submit" class="flex-1 py-3 rounded-xl bg-matal-gold text-matal-navy font-bold">حفظ الخدمة</button>
@@ -486,7 +486,7 @@
         <input type="hidden" id="project-id">
         <div>
           <label class="block text-sm font-medium mb-1">رابط الصورة الأساسية للكرت *</label>
-          <input id="project-cover" type="url" required dir="ltr" placeholder="https://example.com/cover.jpg" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+          <input id="project-cover" type="text" required dir="ltr" placeholder="https://example.com/cover.jpg أو mock:posts" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
         </div>
         <div>
           <label class="block text-sm font-medium mb-1">روابط الصور الداخلية (كل رابط في سطر)</label>
@@ -519,7 +519,7 @@
         <h3 id="viewer-title" class="text-xl font-bold text-matal-navy">معرض صور العمل</h3>
         <button type="button" class="close-modal w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <div class="rounded-2xl overflow-hidden bg-gray-100 aspect-[16/10]">
+      <div id="viewer-main-stage" class="rounded-2xl overflow-hidden bg-gray-100 aspect-[16/10]">
         <img id="viewer-main-img" src="" alt="" class="w-full h-full object-contain">
       </div>
       <div id="viewer-thumbnails" class="flex gap-2.5 overflow-x-auto pb-1"></div>
@@ -530,14 +530,15 @@
     </div>
   </div>
 
-  <!-- نافذة إضافة حساب تواصل اجتماعي -->
+  <!-- نافذة إضافة / تعديل حساب تواصل اجتماعي -->
   <div id="social-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl">
       <div class="flex items-center justify-between mb-5">
-        <h3 class="text-xl font-bold text-matal-navy">إضافة حساب تواصل</h3>
+        <h3 id="social-modal-title" class="text-xl font-bold text-matal-navy">إضافة حساب تواصل</h3>
         <button type="button" class="close-modal w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="social-form" class="space-y-4">
+        <input type="hidden" id="social-id">
         <div>
           <label class="block text-sm font-medium mb-1">النص الظاهر *</label>
           <input id="social-label" type="text" required placeholder="مثال: حساب انستا" class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold">
@@ -547,16 +548,32 @@
           <input id="social-url" type="url" required dir="ltr" placeholder="https://instagram.com/..." class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
         </div>
         <div class="flex gap-3 pt-2">
-          <button type="submit" class="flex-1 py-3 rounded-xl bg-matal-gold text-matal-navy font-bold">إضافة</button>
+          <button type="submit" id="social-submit-btn" class="flex-1 py-3 rounded-xl bg-matal-gold text-matal-navy font-bold">إضافة</button>
           <button type="button" class="close-modal px-5 py-3 rounded-xl bg-gray-100 font-medium">إلغاء</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- نافذة تأكيد الحذف -->
+  <div id="confirm-delete-modal" class="hidden fixed inset-0 z-[90] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-red-50 text-red-600 flex items-center justify-center text-xl">
+        <i class="fa-solid fa-trash-can"></i>
+      </div>
+      <h3 id="confirm-delete-title" class="text-lg font-bold text-matal-navy">تأكيد الحذف</h3>
+      <p id="confirm-delete-message" class="text-sm text-matal-muted">هل أنت متأكد من حذف هذا العنصر؟</p>
+      <div class="flex gap-3 pt-1">
+        <button type="button" id="btn-confirm-delete" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 transition">حذف</button>
+        <button type="button" id="btn-cancel-delete" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-matal-navy font-medium hover:bg-gray-200 transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getDatabase, ref, onValue, set, push, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDObRr4VRrk0Vv5Zuf3jWnjv5-wTdCu5Gc",
@@ -571,13 +588,13 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
+    const auth = getAuth(app);
 
     const ADMIN_EMAIL = "matal.studio0@gmail.com";
-    const ADMIN_PASS = "MATAL_STUDIO_ADMIN!!%$";
     const FALLBACK_IMG = "https://placehold.co/800x500/1F2633/CCA97D?text=Matal+Studio";
     const cardBgClasses = ["bg-matal-cardWhite", "bg-matal-cardSage", "bg-matal-cardSand"];
 
-    let isAdmin = sessionStorage.getItem("matal_is_admin") === "true";
+    let isAdmin = false;
     let currentUser = null;
     try {
       const savedUser = sessionStorage.getItem("matal_user");
@@ -788,26 +805,34 @@
       document.getElementById("admin-login-modal")?.classList.add("hidden");
     });
 
-    document.getElementById("admin-login-form")?.addEventListener("submit", (e) => {
+    document.getElementById("admin-login-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = document.getElementById("auth-name-input").value.trim();
       const email = document.getElementById("auth-email-input").value.trim().toLowerCase();
       const pass = document.getElementById("admin-code-input").value;
 
-      if (email === ADMIN_EMAIL.toLowerCase() && pass === ADMIN_PASS) {
-        isAdmin = true;
-        currentUser = { name: name || "الأدمن", email };
-        sessionStorage.setItem("matal_is_admin", "true");
-        sessionStorage.setItem("matal_user", JSON.stringify(currentUser));
-        showToast(currentLang === "en" ? "Welcome Admin!" : "تم الدخول بحساب الأدمن بنجاح");
-      } else {
-        isAdmin = false;
-        currentUser = { name, email };
-        sessionStorage.setItem("matal_is_admin", "false");
-        sessionStorage.setItem("matal_user", JSON.stringify(currentUser));
-        showToast(currentLang === "en" ? "Signed in successfully!" : "تم إنشاء الحساب وتسجيل الدخول بنجاح");
+      if (email === ADMIN_EMAIL.toLowerCase()) {
+        try {
+          await signInWithEmailAndPassword(auth, email, pass);
+          currentUser = { name: name || "الأدمن", email };
+          sessionStorage.setItem("matal_user", JSON.stringify(currentUser));
+          document.getElementById("admin-login-modal")?.classList.add("hidden");
+          document.getElementById("admin-login-form").reset();
+          showToast(currentLang === "en" ? "Welcome Admin!" : "تم الدخول بحساب الأدمن بنجاح");
+        } catch (err) {
+          showToast(
+            currentLang === "en" ? "Invalid admin email or password" : "كلمة مرور الأدمن غير صحيحة",
+            "error"
+          );
+        }
+        return;
       }
 
+      // مستخدم عادي (لتسهيل تعبئة نموذج التواصل فقط بدون صلاحيات إدارة)
+      isAdmin = false;
+      currentUser = { name, email };
+      sessionStorage.setItem("matal_user", JSON.stringify(currentUser));
+      showToast(currentLang === "en" ? "Signed in successfully!" : "تم تسجيل الدخول بنجاح");
       document.getElementById("admin-login-modal")?.classList.add("hidden");
       document.getElementById("admin-login-form").reset();
       applyAdminUI();
@@ -833,10 +858,12 @@
       document.getElementById("profile-modal")?.classList.add("hidden");
     });
 
-    const logoutAll = () => {
+    const logoutAll = async () => {
+      try {
+        if (auth.currentUser) await signOut(auth);
+      } catch {}
       isAdmin = false;
       currentUser = null;
-      sessionStorage.removeItem("matal_is_admin");
       sessionStorage.removeItem("matal_user");
       document.getElementById("profile-modal")?.classList.add("hidden");
       showToast(currentLang === "en" ? "Logged out" : "تم تسجيل الخروج");
@@ -1031,6 +1058,8 @@
       }
       syncContactEmail();
       renderServices();
+      renderProjects();
+      renderSocials();
       observeScrollZoom();
     }
 
@@ -1094,48 +1123,74 @@
         return;
       }
       container.innerHTML = entries.map(([id, item]) => `
-        <div class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs hover:border-matal-gold transition">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs hover:border-matal-gold transition">
           <a href="${item.url || '#'}" target="_blank" rel="noopener noreferrer" class="hover:text-matal-gold transition">
             ${item.label || ''}
           </a>
           ${isAdmin ? `
-            <button onclick="window.deleteSocial('${id}')" class="text-red-400 hover:text-red-300 mr-1" title="حذف الحساب">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
+            <div class="inline-flex items-center gap-1 border-r border-white/20 pr-2 mr-1">
+              <button type="button" onclick="window.editSocial('${id}')" class="w-6 h-6 rounded-full bg-matal-gold/20 text-matal-gold hover:bg-matal-gold hover:text-matal-navy transition flex items-center justify-center" title="${currentLang === 'en' ? 'Edit account' : 'تعديل الحساب'}">
+                <i class="fa-solid fa-pen text-[10px]"></i>
+              </button>
+              <button type="button" onclick="window.deleteSocial('${id}')" class="w-6 h-6 rounded-full bg-red-500/20 text-red-300 hover:bg-red-500 hover:text-white transition flex items-center justify-center" title="${currentLang === 'en' ? 'Delete account' : 'حذف الحساب'}">
+                <i class="fa-solid fa-trash text-[10px]"></i>
+              </button>
+            </div>
           ` : ''}
         </div>
       `).join("");
     }
 
-    // ---- المزامنة مع Firebase Realtime Database (بدون إعادة تعبئة بعد الحذف) ----
-    onValue(ref(db, "meta/seeded_services"), (seedSnap) => {
-      if (!seedSnap.exists()) {
-        set(ref(db, "services"), defaultServices);
-        set(ref(db, "meta/seeded_services"), true);
+    // تعبئة البيانات الافتراضية مرة واحدة فقط عندما يكون الأدمن مسجّل الدخول
+    function seedDefaultsIfAdmin() {
+      if (!isAdmin) return;
+      onValue(ref(db, "meta/seeded_services"), (seedSnap) => {
+        if (!seedSnap.exists()) {
+          set(ref(db, "services"), defaultServices).catch(() => {});
+          set(ref(db, "meta/seeded_services"), true).catch(() => {});
+        }
+      }, { onlyOnce: true });
+
+      onValue(ref(db, "meta/seeded_projects"), (seedSnap) => {
+        if (!seedSnap.exists()) {
+          set(ref(db, "projects"), defaultProjects).catch(() => {});
+          set(ref(db, "meta/seeded_projects"), true).catch(() => {});
+        }
+      }, { onlyOnce: true });
+
+      onValue(ref(db, "meta/seeded_socials"), (seedSnap) => {
+        if (!seedSnap.exists()) {
+          set(ref(db, "socials"), defaultSocials).catch(() => {});
+          set(ref(db, "meta/seeded_socials"), true).catch(() => {});
+        }
+      }, { onlyOnce: true });
+    }
+
+    // مراقبة حالة تسجيل الدخول من Firebase Authentication
+    onAuthStateChanged(auth, (user) => {
+      if (user && (user.email || "").toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        isAdmin = true;
+        if (!currentUser) {
+          currentUser = { name: "الأدمن", email: user.email };
+        }
+        seedDefaultsIfAdmin();
+      } else {
+        isAdmin = false;
       }
+      applyAdminUI();
     });
+
+    // ---- المزامنة مع Firebase Realtime Database (قراءة للجميع) ----
     onValue(ref(db, "services"), (snap) => {
       servicesData = snap.exists() ? snap.val() : {};
       renderServices();
     });
 
-    onValue(ref(db, "meta/seeded_projects"), (seedSnap) => {
-      if (!seedSnap.exists()) {
-        set(ref(db, "projects"), defaultProjects);
-        set(ref(db, "meta/seeded_projects"), true);
-      }
-    });
     onValue(ref(db, "projects"), (snap) => {
       projectsData = snap.exists() ? snap.val() : {};
       renderProjects();
     });
 
-    onValue(ref(db, "meta/seeded_socials"), (seedSnap) => {
-      if (!seedSnap.exists()) {
-        set(ref(db, "socials"), defaultSocials);
-        set(ref(db, "meta/seeded_socials"), true);
-      }
-    });
     onValue(ref(db, "socials"), (snap) => {
       socialsData = snap.exists() ? snap.val() : {};
       renderSocials();
@@ -1271,6 +1326,7 @@
 
       renderServices();
       renderProjects();
+      renderSocials();
     }
 
     document.getElementById("lang-toggle").addEventListener("click", () => {
@@ -1313,9 +1369,39 @@
       document.getElementById("service-modal").classList.remove("hidden");
     };
 
-    window.deleteService = async (id) => {
-      try { await remove(ref(db, `services/${id}`)); showToast("تم حذف الخدمة"); }
-      catch { showToast("تعذر الحذف", "error"); }
+    // نافذة تأكيد الحذف المخصصة
+    let pendingDeleteAction = null;
+    function askDeleteConfirmation(message, onConfirm) {
+      pendingDeleteAction = onConfirm;
+      document.getElementById("confirm-delete-title").textContent = currentLang === "en" ? "Confirm Delete" : "تأكيد الحذف";
+      document.getElementById("confirm-delete-message").textContent = message;
+      document.getElementById("btn-confirm-delete").textContent = currentLang === "en" ? "Delete" : "حذف";
+      document.getElementById("btn-cancel-delete").textContent = currentLang === "en" ? "Cancel" : "إلغاء";
+      document.getElementById("confirm-delete-modal").classList.remove("hidden");
+    }
+
+    document.getElementById("btn-confirm-delete").addEventListener("click", async () => {
+      document.getElementById("confirm-delete-modal").classList.add("hidden");
+      if (typeof pendingDeleteAction === "function") {
+        const fn = pendingDeleteAction;
+        pendingDeleteAction = null;
+        await fn();
+      }
+    });
+
+    document.getElementById("btn-cancel-delete").addEventListener("click", () => {
+      pendingDeleteAction = null;
+      document.getElementById("confirm-delete-modal").classList.add("hidden");
+    });
+
+    window.deleteService = (id) => {
+      askDeleteConfirmation(
+        currentLang === "en" ? "Are you sure you want to delete this service?" : "هل أنت متأكد من حذف هذه الخدمة؟",
+        async () => {
+          try { await remove(ref(db, `services/${id}`)); showToast(currentLang === "en" ? "Service deleted" : "تم حذف الخدمة"); }
+          catch { showToast(currentLang === "en" ? "Failed to delete" : "تعذر الحذف", "error"); }
+        }
+      );
     };
 
     document.getElementById("service-form").addEventListener("submit", async (e) => {
@@ -1357,9 +1443,14 @@
       document.getElementById("project-modal").classList.remove("hidden");
     };
 
-    window.deleteProject = async (id) => {
-      try { await remove(ref(db, `projects/${id}`)); showToast("تم حذف العمل"); }
-      catch { showToast("تعذر الحذف", "error"); }
+    window.deleteProject = (id) => {
+      askDeleteConfirmation(
+        currentLang === "en" ? "Are you sure you want to delete this project?" : "هل أنت متأكد من حذف نموذج العمل؟",
+        async () => {
+          try { await remove(ref(db, `projects/${id}`)); showToast(currentLang === "en" ? "Project deleted" : "تم حذف العمل"); }
+          catch { showToast(currentLang === "en" ? "Failed to delete" : "تعذر الحذف", "error"); }
+        }
+      );
     };
 
     document.getElementById("project-form").addEventListener("submit", async (e) => {
@@ -1381,15 +1472,31 @@
       } catch { showToast("تعذر الحفظ في Firebase", "error"); }
     });
 
+    function setViewerMainMedia(src) {
+      const stage = document.getElementById("viewer-main-stage");
+      if (!stage) return;
+      const mockKey = (src || "").startsWith("mock:") ? src.replace("mock:", "") : "";
+      if (mockKey && mockVisuals[mockKey]) {
+        stage.innerHTML = mockVisuals[mockKey];
+      } else {
+        stage.innerHTML = `<img id="viewer-main-img" src="${src || FALLBACK_IMG}" onerror="this.src='${FALLBACK_IMG}'" alt="" class="w-full h-full object-contain">`;
+      }
+    }
+    window.setViewerMainMedia = setViewerMainMedia;
+
     window.openProjectViewer = (id) => {
       const item = projectsData[id];
       if (!item) return;
       const imgs = Array.from(new Set([item.cover, ...(item.gallery || [])].filter(Boolean)));
-      document.getElementById("viewer-title").textContent = item.title || "معرض صور العمل";
-      document.getElementById("viewer-main-img").src = imgs[0] || FALLBACK_IMG;
-      document.getElementById("viewer-thumbnails").innerHTML = imgs.map(src => `
-        <img src="${src}" onerror="this.src='${FALLBACK_IMG}'" onclick="document.getElementById('viewer-main-img').src='${src}'" class="w-20 h-20 rounded-xl object-cover cursor-pointer border-2 border-transparent hover:border-matal-gold shrink-0">
-      `).join("");
+      document.getElementById("viewer-title").textContent = item.title || (currentLang === "en" ? "Project Gallery" : "معرض صور العمل");
+      setViewerMainMedia(imgs[0] || FALLBACK_IMG);
+      document.getElementById("viewer-thumbnails").innerHTML = imgs.map(src => {
+        const mockKey = (src || "").startsWith("mock:") ? src.replace("mock:", "") : "";
+        if (mockKey && mockVisuals[mockKey]) {
+          return `<div onclick="window.setViewerMainMedia('${src}')" class="w-20 h-20 rounded-xl overflow-hidden cursor-pointer border-2 border-transparent hover:border-matal-gold shrink-0">${mockVisuals[mockKey]}</div>`;
+        }
+        return `<img src="${src}" onerror="this.src='${FALLBACK_IMG}'" onclick="window.setViewerMainMedia('${src}')" class="w-20 h-20 rounded-xl object-cover cursor-pointer border-2 border-transparent hover:border-matal-gold shrink-0">`;
+      }).join("");
 
       const d = document.getElementById("viewer-desc");
       if (item.desc) { d.textContent = item.desc; d.classList.remove("hidden"); } else { d.classList.add("hidden"); }
@@ -1398,27 +1505,53 @@
       document.getElementById("project-viewer-modal").classList.remove("hidden");
     };
 
-    // ---- عمليات حسابات التواصل ----
+    // ---- عمليات حسابات التواصل (إضافة / تعديل / حذف) ----
     document.getElementById("btn-add-social").addEventListener("click", () => {
       document.getElementById("social-form").reset();
+      document.getElementById("social-id").value = "";
+      document.getElementById("social-modal-title").textContent = currentLang === "en" ? "Add Social Account" : "إضافة حساب تواصل";
+      document.getElementById("social-submit-btn").textContent = currentLang === "en" ? "Add" : "إضافة";
       document.getElementById("social-modal").classList.remove("hidden");
     });
 
-    window.deleteSocial = async (id) => {
-      try { await remove(ref(db, `socials/${id}`)); showToast("تم حذف الحساب"); }
-      catch { showToast("تعذر الحذف", "error"); }
+    window.editSocial = (id) => {
+      const item = socialsData[id];
+      if (!item) return;
+      document.getElementById("social-id").value = id;
+      document.getElementById("social-label").value = item.label || "";
+      document.getElementById("social-url").value = item.url || "";
+      document.getElementById("social-modal-title").textContent = currentLang === "en" ? "Edit Social Account" : "تعديل حساب التواصل";
+      document.getElementById("social-submit-btn").textContent = currentLang === "en" ? "Save Changes" : "حفظ التعديلات";
+      document.getElementById("social-modal").classList.remove("hidden");
+    };
+
+    window.deleteSocial = (id) => {
+      askDeleteConfirmation(
+        currentLang === "en" ? "Are you sure you want to delete this social account?" : "هل أنت متأكد من حذف هذا الحساب؟",
+        async () => {
+          try { await remove(ref(db, `socials/${id}`)); showToast(currentLang === "en" ? "Account deleted" : "تم حذف الحساب"); }
+          catch { showToast(currentLang === "en" ? "Failed to delete" : "تعذر الحذف", "error"); }
+        }
+      );
     };
 
     document.getElementById("social-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const id = document.getElementById("social-id").value;
+      const payload = {
+        label: document.getElementById("social-label").value.trim(),
+        url: document.getElementById("social-url").value.trim()
+      };
       try {
-        await push(ref(db, "socials"), {
-          label: document.getElementById("social-label").value.trim(),
-          url: document.getElementById("social-url").value.trim()
-        });
-        showToast("تمت إضافة الحساب");
+        if (id) {
+          await set(ref(db, `socials/${id}`), payload);
+          showToast(currentLang === "en" ? "Account updated" : "تم تعديل الحساب");
+        } else {
+          await push(ref(db, "socials"), payload);
+          showToast(currentLang === "en" ? "Account added" : "تمت إضافة الحساب");
+        }
         document.getElementById("social-modal").classList.add("hidden");
-      } catch { showToast("تعذر الحفظ", "error"); }
+      } catch { showToast(currentLang === "en" ? "Failed to save" : "تعذر الحفظ", "error"); }
     });
 
     applyAdminUI();
