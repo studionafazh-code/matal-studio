@@ -2167,7 +2167,212 @@
 
     /* ======================================================
        Physical drag / bounce / shake interactions
+       (Intentional thresholds + 80 varied non-repeating lines)
     ====================================================== */
+    const BALL_LINES = {
+      hold: {
+        ar: [
+          "هو إحنا هنفضل ماسكين في بعض كده؟ 😂",
+          "إيدك دافية والله، بس عندي شغل في الركن 😂",
+          "لو عايز تفتح الشات دوس دوسة خفيفة مش خطوبة 👀",
+          "أنا زر مش قطة، مش هتموء لو مسكتني كتير 😂",
+          "هو إنت بتستشعر النبض ولا بتعمل لي مساج؟ 😎",
+          "كده هحسبك على الوقت الإضافي، ومرتبي أصلاً واي فاي 😂",
+          "خلاص يا سيدي اعترفت إني ناعم… سيبني بقى 😂",
+          "واقفين مستنيين إيه؟ القهوة هتبرد ☕😂",
+          "لو فضلت ماسكني كده هتحسدني أنا واللوجو 😂",
+          "إنت عارف إن الشاشة فيها حتت تانية غيري صح؟ 👀"
+        ],
+        en: [
+          "Are we holding hands now? 😂",
+          "Cozy grip, but I do have a corner to guard 👀",
+          "A quick tap opens chat, no need for a long hug 😂",
+          "I'm a button, not a stress ball! 😎",
+          "Wait, are we waiting for a plot twist? 😂",
+          "Okay, I admit I'm smooth—you can let go now 😂"
+        ]
+      },
+      shake: {
+        ar: [
+          "سيبنييي هرجععع 😵‍💫",
+          "هو أنا زبادي خلاط يا جماعة؟! 😂",
+          "هو أنا خلاط ولا زر شات؟! 😂",
+          "أنا نسيت اسمي واسم الموقع من الهز ده 😵‍💫",
+          "طب استنى ألقط نفسي بس 😂",
+          "رحمتك يا عم، أنا عصير مانجا ولا زر شات؟! 🥭😂",
+          "الدنيا بتلف بيا واللوجو بيقولي استر عليا 😵‍💫",
+          "لو بتدور على أسرار مطل، والله مش هتقع بالهز 😂",
+          "كفاية هز بقى هطلع لك ديزاين معووج 😂",
+          "إنت فاكرني علبة كنز ولا إيه؟ لو فتحتني هفور 😵‍💫",
+          "هدي السرعة يا كابتن، الشاشة هتطلب نجدة 😂",
+          "أنا كده محتاج حبوب دوار بحر بجد 🥹",
+          "ممتاز… فصلت لي السلك اللي رابطني بالركن 😂"
+        ],
+        en: [
+          "Whoa! I'm seriously dizzy now! 😵‍💫",
+          "Am I a chat button or a blender?! 😂",
+          "Easy! My logo is spinning! 😵‍💫",
+          "Secrets won't fall out if you shake me 😂",
+          "I definitely need motion-sickness pills now 🥹",
+          "Stop! I forgot my own name! 😂"
+        ]
+      },
+      fast: {
+        ar: [
+          "بالراحة عليا يا عممم!",
+          "إحنا في سباق ولا إيه؟ 😂",
+          "استنى ألبس الحزام الأول! 😎",
+          "ده أوبر ولا سحب ماوس؟! 😂",
+          "هدي شوية عشان مناخدش مخالفة سرعة 👀",
+          "يا سيدي أنا مش كرة قدم عشان تشوتني كده 😂",
+          "الرادار هيلقطنا دلوقتي! 😂",
+          "واحدة واحدة، ده أنا لسه مكلتش كهربا!",
+          "لو كملت بالسرعة دي هطلع برا الشاشة بجد 😵‍💫",
+          "هو إنت مستعجل على البراند للدرجة دي؟ ✨"
+        ],
+        en: [
+          "Easy! I haven't fastened my seatbelt! 😂",
+          "Is this a drag race?! 😎",
+          "Slow down, we're going to get a speeding ticket 😂",
+          "I'm a button, not a soccer ball! 👀",
+          "Whoa, turbo mode activated! 😂",
+          "Hold on, my pixels can't keep up! 😵‍💫"
+        ]
+      },
+      drag: {
+        ar: [
+          "هتوديني فين بس قولّي؟ 👀",
+          "شكلك ناوي تغير مكان المكتب النهاردة 😂",
+          "هو مكاني القديم كان ماله؟ كان مريح والله!",
+          "حطني جنب حاجة حلوة طيب، بلاش جنب التذييل 😂",
+          "أنا شايل نفسي بالعافية والله 😂",
+          "كده بتلففني الموقع سياحة؟ فين التذكرة؟ 😎",
+          "لو بتختارلي شقة جديدة، تكون بحري وفيها واي فاي 😂",
+          "شيلني بشويش يا حبيبي، اللوجو لسه جديد ✨",
+          "أنا موافق أتنقل بس من غير تراب 😂",
+          "خدني معاك بالمرة لنماذج الأعمال نتفرج سوا 👀",
+          "مشوار طويل ده، طب هاتلي عصير في الطريق 😂",
+          "الماوس بتاعك إيده تقيلة شوية ولا بيتهيألي؟ 😎",
+          "قولّي إحنا رايحين فين وأنا هامشي لوحدي 😂"
+        ],
+        en: [
+          "Where are we going? 👀",
+          "My old spot was pretty comfy, you know!",
+          "Put me somewhere with a nice view 😂",
+          "Are we doing a site tour? Where's my ticket? 😎",
+          "Handle with care, the logo is fresh! ✨",
+          "Nice scenery up here! 👀"
+        ]
+      },
+      repeated: {
+        ar: [
+          "تاني؟! ده أنا لسه مستريح 😂",
+          "يا عم استقر على رأي، أنا دوخت!",
+          "إحنا بنلعب استغماية ولا بنرتب الأوضة؟ 😂",
+          "ثبتني في حتة بقى، ظهري وجعني من الشيل 🥹",
+          "كل شوية نقلة؟ ده أنا دفعت إيجار الشهر خلاص 😂",
+          "لو عايزني أروح مكان تاني، قولّي بهدوء وأنا أروح 😎",
+          "خلاص وعدني إن دي آخر نقلة النهاردة 😂",
+          "اللي يشوفنا كده يقول بننقل عفش مش زر شات 😂"
+        ],
+        en: [
+          "Again? I just got comfortable! 😂",
+          "Make up your mind, I'm getting dizzy!",
+          "Moving furniture or just moving me? 😂",
+          "Promise this is the last stop today! 😎"
+        ]
+      },
+      corner: {
+        ar: [
+          "حاططني في الركن ليه؟ أنا عملت إيه؟ 😂",
+          "تاني العقاب ده؟ والله كنت شاطر النهاردة 🥹",
+          "الركن هنا ضيق شوية بس الإيجار رخيص 😂",
+          "حاضر يا سيدي هقعد في الزاوية وأسكت شوية 👀",
+          "حلو الركن ده، شايف الموقع كله من هنا 😎",
+          "مكاني الرسمي رجعنا له… أهلاً بالبيت 😂",
+          "أمان تام هنا، محدش هيزقني تاني ✨",
+          "قاعد في الركن ومراقب كل حاجة بعين صقر 👀"
+        ],
+        en: [
+          "Why am I in the corner? What did I do? 😂",
+          "Grounded again? I behaved today! 🥹",
+          "Great view of the whole page from this corner 😎",
+          "Ah, back to my official headquarters ✨"
+        ]
+      },
+      journey: {
+        ar: [
+          "الحمد لله على السلامة، كانت رحلة طويلة 😮‍💨",
+          "أخيراً وصلنا! الرحلة دي كانت أطول من طريق الساحل 😂",
+          "تسلم إيدك، كان فاضل تكة ونطلع برا المتصفح 😎",
+          "خلصت الرحلة؟ فين ختم الجوازات بقى؟ 😂",
+          "واو… أنا عبرت نص الشاشة وأنا لسه عايش ✨",
+          "أحسن من المواصلات بصراحة، بس سواقك سريع شوية 😂",
+          "الحمد لله الشاشة مسكتني في الآخر 🥹",
+          "دي نقلة تاريخية، تستاهل بوست على السوشيال 😂"
+        ],
+        en: [
+          "That was quite a journey! 😮‍💨",
+          "We made it! Do I get a passport stamp? 😂",
+          "Crossed the whole screen and survived! ✨",
+          "Smooth ride… mostly! 😎"
+        ]
+      },
+      afterShake: {
+        ar: [
+          "أخيراً وقفت… أنا لسه شايف اتنين من كل حاجة 😵‍💫",
+          "البيت بيلف بيا بس الحمد لله لسه في مكاني 😂",
+          "ثانية واحدة أرجّع توازني وأرتب أفكاري 🥹",
+          "بلاش تعملها تاني إلا لو عايز رد مهلوس 😂",
+          "تمام… الدوخة بتخف واحدة واحدة 😵‍💫",
+          "يا سيدي لو بتفحص الصمود، أنا نجحت بامتياز 😎"
+        ],
+        en: [
+          "Finally stopped… I'm still seeing double 😵‍💫",
+          "Give me a second to find my balance again 😂",
+          "Okay, world is slowly stopping now 🥹",
+          "If that was a durability test, I passed! 😎"
+        ]
+      },
+      drop: {
+        ar: [
+          "آه هنا حلو أوي، تسلم إيدك ✨",
+          "هو ده مكاني الجديد؟ لايق عليا بصراحة 😎",
+          "أخيراً رجلي لمست الأرض!",
+          "حلوة النقلة دي، زاوية تصوير ممتازة 👀",
+          "مرتاح هنا… بس لو ضغطت عليا هفتحلك الشات ❤️",
+          "المكان ده طاقته حلوة، عجبني ذوقك ✨",
+          "تمام كده، أنا استقريت وبقيت جاهز أساعدك 😂",
+          "لايقة أوي الحتة دي مع ألوان مطل 🎨",
+          "شكراً يا غالي على النقلة الفخمة دي 😎",
+          "خلاص اعتمدنا اللوكيشن الجديد! 📍😂",
+          "هنا أقدر أشوفك كويس وأنت بتتفرج 👀",
+          "فخامة… حسيت إني في فيلا مش صفحة ويب 😂"
+        ],
+        en: [
+          "Nice spot. I like it here! ✨",
+          "New headquarters approved! 😎",
+          "Finally back on solid ground!",
+          "Great view from here, great taste! 👀",
+          "Cozy! Tap me whenever you want to chat ❤️",
+          "Location updated! Ready to help 🎨"
+        ]
+      }
+    };
+
+    const lastPickedLine = Object.create(null);
+    function pickBallLine(category) {
+      const langKey = english() ? "en" : "ar";
+      const pool = BALL_LINES[category]?.[langKey] || BALL_LINES[category]?.ar || [];
+      if (!pool.length) return "";
+      if (pool.length === 1) return pool[0];
+      const prev = lastPickedLine[category + "_" + langKey];
+      const options = pool.filter(line => line !== prev);
+      const chosen = options[Math.floor(Math.random() * options.length)];
+      lastPickedLine[category + "_" + langKey] = chosen;
+      return chosen;
+    }
+
     ball.addEventListener("pointerdown", event => {
       if (opened || event.button !== 0 || dragging) return;
       hideBubble();
@@ -2178,16 +2383,17 @@
         offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top,
         lastX: event.clientX, lastY: event.clientY,
         lastTime: performance.now(),
-        distance: 0, speed: 0, previousDirection: 0, changes: 0,
-        moved: false, lastComment: 0, held: false
+        distance: 0, speed: 0, smoothSpeed: 0, previousDirection: 0, changes: 0,
+        moved: false, lastComment: 0, held: false, shook: false, totalChanges: 0
       };
       try { ball.setPointerCapture(event.pointerId); } catch {}
+      // Requires holding still for ~1.8s so casual taps never trigger chatter
       holdTimer = setTimeout(() => {
         if (!dragging || dragging.moved) return;
         dragging.held = true;
         animateBall("shake");
-        showBubble(choose("هو إحنا هنفضل ماسكين في بعض كده؟ 😂", "Are we holding hands now? 😂"), 3200, true);
-      }, 850);
+        showBubble(pickBallLine("hold"), 3400, true);
+      }, 1800);
     });
 
     ball.addEventListener("pointermove", event => {
@@ -2196,18 +2402,24 @@
       const now = performance.now();
       const dx = event.clientX - d.lastX;
       const dy = event.clientY - d.lastY;
-      const dt = Math.max(now - d.lastTime, 1);
+      const dt = Math.max(now - d.lastTime, 8);
       const distance = Math.hypot(dx, dy);
       const total = Math.hypot(event.clientX - d.startX, event.clientY - d.startY);
-      if (total < 7 && !d.moved) return;
+      // Ignore tiny accidental movements (< 14px)
+      if (total < 14 && !d.moved) return;
 
       clearTimeout(holdTimer);
       d.moved = true;
       d.distance += distance;
-      d.speed = distance / dt;
+      const instantSpeed = distance / dt;
+      d.smoothSpeed = d.smoothSpeed ? (d.smoothSpeed * 0.72 + instantSpeed * 0.28) : instantSpeed;
+      d.speed = d.smoothSpeed;
       const direction = Math.sign(Math.abs(dx) > Math.abs(dy) ? dx : dy);
-      if (direction && d.previousDirection && direction !== d.previousDirection && distance > 6) d.changes++;
-      if (distance > 4) d.previousDirection = direction;
+      if (direction && d.previousDirection && direction !== d.previousDirection && distance > 10) {
+        d.changes++;
+        d.totalChanges++;
+      }
+      if (distance > 8) d.previousDirection = direction;
       d.lastX = event.clientX;
       d.lastY = event.clientY;
       d.lastTime = now;
@@ -2215,27 +2427,23 @@
       ball.classList.add("dragging");
       positionBall(event.clientX - d.offsetX, event.clientY - d.offsetY, false);
 
-      if (now - d.lastComment < 1200) return;
-      let text = "";
-      if (d.changes >= 5) {
-        text = choose(random([
-          "سيبنييي هرجععع 😂", "هو أنا خلاط يا جماعة؟ 😵‍💫",
-          "أنا نسيت اسمي من الهز ده!", "طب استنى ألقط نفسي بس 😂"
-        ]), "Okay, now I'm seriously dizzy! 😂");
+      // Longer cooldown (2.6s) and clear intentional thresholds before speaking
+      if (now - d.lastComment < 2600) return;
+      let category = "";
+      const netSoFar = Math.hypot(event.clientX - d.startX, event.clientY - d.startY);
+      if (d.changes >= 8) {
+        category = "shake";
+        d.shook = true;
         d.changes = 0;
-      } else if (d.speed > 1.4) {
-        text = choose(random([
-          "بالراحة عليا يا عممم!", "إحنا في سباق ولا إيه؟ 😂", "استنى ألبس الحزام الأول!"
-        ]), "Easy! I haven't fastened my seatbelt! 😂");
-      } else if (d.distance > 110) {
-        text = choose(random([
-          "سيبني أنا شايل نفسي بالعافية 😂", "طب رايحين فين؟",
-          "هو مكاني القديم كان ماله؟", "حطني جنب حاجة حلوة طيب!"
-        ]), "Where are we going? 👀");
+        animateBall("shake");
+      } else if (!d.shook && d.smoothSpeed > 3.6 && netSoFar > 220 && d.totalChanges < 5) {
+        category = "fast";
+      } else if (!d.shook && netSoFar > 190 && d.totalChanges < 5) {
+        category = "drag";
       }
-      if (text) {
+      if (category) {
         d.lastComment = now;
-        showBubble(text, 2300, true);
+        showBubble(pickBallLine(category), 2700, true);
       }
     });
 
@@ -2252,21 +2460,31 @@
         return;
       }
       saveStorage("position", position);
-      animateBall();
+
+      const netMove = Math.hypot(event.clientX - d.startX, event.clientY - d.startY);
+      const wasShaken = d.shook || d.totalChanges >= 8;
+
+      if (wasShaken) {
+        animateBall("shake");
+        showBubble(pickBallLine("afterShake"), 3400, true);
+        return;
+      }
+
+      animateBall("bounce");
       const view = viewport();
       const corner = (position.x < 35 || position.x > view.width - ball.offsetWidth - 35) &&
                      (position.y < 35 || position.y > view.height - ball.offsetHeight - 35);
-      const repeated = Date.now() - lastRelease < 2500;
+      // Only comment on a real move (straight-line displacement from start >= 110px)
+      const intentionalMove = netMove >= 110 || (corner && netMove >= 80);
+      if (!intentionalMove) return;
+
+      const repeated = Date.now() - lastRelease < 3500;
       lastRelease = Date.now();
-      let text;
-      if (repeated) text = choose("تاني؟! ده أنا لسه مستريح 😂", "Again? I just got comfortable! 😂");
-      else if (corner) text = choose("حاططني في الركن ليه؟ أنا عملت إيه؟ 😂", "Why am I in the corner? 😂");
-      else if (d.distance > 900) text = choose("الحمد لله على السلامة، كانت رحلة طويلة 😮‍💨", "That was quite a journey!");
-      else text = choose(random([
-        "آه هنا حلو، تسلم إيدك 😂", "هو ده مكاني الجديد؟",
-        "أخيرًا رجلي لمست الأرض!", "حلوة النقلة دي بصراحة 👀"
-      ]), "Nice spot. I like it here!");
-      showBubble(text, 3100, true);
+      let category = "drop";
+      if (repeated) category = "repeated";
+      else if (corner) category = "corner";
+      else if (netMove > 550) category = "journey";
+      showBubble(pickBallLine(category), 3200, true);
     }
 
     ball.addEventListener("pointerup", e => finishDrag(e));
