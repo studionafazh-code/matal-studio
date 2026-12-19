@@ -1699,7 +1699,7 @@
         }
         .assistant .message { border-end-start-radius: 5px; }
         .user .message { background: var(--navy); color: white; border-end-end-radius: 5px; }
-        .message-text { white-space: pre-wrap; font-size: 15px; line-height: 1.85; overflow-wrap: anywhere; }
+        .message-text { white-space: pre-wrap; font-size: 15px; line-height: 1.85; overflow-wrap: anywhere; letter-spacing: 0; font-variant-ligatures: normal; unicode-bidi: plaintext; }
         .message-time { opacity: .5; margin-top: 6px; font-size: 10px; }
 
         .typing { display: flex; align-items: center; gap: 5px; min-height: 24px; }
@@ -2771,16 +2771,19 @@
 
       const isCurrent = () => activeRequest === request && !request.stopped;
 
+      let replyTextNode = null;
       function appendChunk(piece) {
         if (!isCurrent() || !piece) return;
         const follow = nearBottom();
         if (firstToken === null) {
           firstToken = performance.now() - started;
-          reply.content.replaceChildren();
+          replyTextNode = document.createTextNode("");
+          reply.content.replaceChildren(replyTextNode);
           status("writing");
         }
         answer += piece;
-        reply.content.appendChild(document.createTextNode(piece));
+        // Single TextNode keeps Arabic letter shaping intact on iOS Safari & all mobile browsers
+        replyTextNode.data = answer;
         if (follow) scrollBottom();
         if (!opened && !notified) {
           notified = true;
