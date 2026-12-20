@@ -1151,12 +1151,56 @@
       });
     });
 
-    document.getElementById("contact-form")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      showToast(currentLang === "en" ? "Request sent! We'll reply to your email." : "تم إرسال طلبك بنجاح! سنرد عليك عبر الإيميل.");
-      e.target.reset();
-      syncContactEmail();
+document.getElementById("contact-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector('button[type="submit"]');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = currentLang === "en" ? "Sending..." : "جاري الإرسال...";
+
+  const payload = {
+    access_key: "0052eeb6-2606-45b0-97f3-6e93a36a7c5e",
+    subject: "طلب جديد من موقع مطل ستوديو",
+    from_name: "Matal Studio Website",
+    "نوع الخدمة": document.getElementById("contact-type").value,
+    "الخدمة المطلوبة": document.getElementById("contact-sub").value,
+    "اسم النشاط أو المشروع": document.getElementById("contact-biz").value,
+    email: document.getElementById("contact-email").value,
+    "الرسالة": document.getElementById("contact-msg").value,
+  };
+
+  try {
+    const res = await fetch("https://api.web3forms.com/submit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify(payload),
     });
+
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || "Failed");
+
+    showToast(
+      currentLang === "en"
+        ? "Request sent! We'll reply to your email."
+        : "تم إرسال طلبك بنجاح! سنرد عليك عبر الإيميل."
+    );
+    e.target.reset();
+    syncContactEmail();
+  } catch (err) {
+    showToast(
+      currentLang === "en"
+        ? "Error sending request, please try again."
+        : "حدث خطأ أثناء الإرسال، حاول مرة أخرى.",
+      "error"
+    );
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+  }
+});
 
     const MATAL_ICON_POOL = [
       "fa-solid fa-wand-magic-sparkles",
