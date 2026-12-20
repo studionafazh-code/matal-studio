@@ -1791,16 +1791,16 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
           <div class="matal-srv-card scroll-zoom ${bgClass} rounded-3xl p-6 sm:p-8 shadow-sm border border-black/5 flex flex-col ${isReversed ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-6 sm:gap-10">
             <div class="matal-img-stage w-full md:w-1/2 aspect-[16/10] shrink-0">
               <div class="matal-img-frame">
-              ${isLaunchCard
-                ? `<img src="./باقة افتتاح المشروع.jpg"`
+             ${isLaunchCard
+                ? `<img src="./باقة افتتاح المشروع.jpg" alt="${title}" class="w-full h-full object-cover">`
                 : isPrintCard
-? `<img src="./المطبوعات التجارية.jpg"`
-                : isMenuCard
-? `<img src="./المنيو الرقمي.jpg"`
-                : isBrandingCard || /الهوية|الشعارات|هوية بصرية|visual identity|branding/i.test(title)
-? `<img src="./تصميم الهوية البصرية والشعارات.jpg"`
-                : isWebCard
-? `<img src="./تصميم المواقع.jpg"`
+                  ? `<img src="./المطبوعات التجارية.jpg" alt="${title}" class="w-full h-full object-cover">`
+                  : isMenuCard
+                    ? `<img src="./المنيو الرقمي.jpg" alt="${title}" class="w-full h-full object-cover">`
+                    : isBrandingCard || /الهوية|الشعارات|هوية بصرية|visual identity|branding/i.test(title)
+                      ? `<img src="./تصميم الهوية البصرية والشعارات.jpg" alt="${title}" class="w-full h-full object-cover">`
+                      : isWebCard
+                        ? `<img src="./تصميم المواقع.jpg" alt="${title}" class="w-full h-full object-cover">`
                   : isMock
                     ? mockVisuals[item.image.replace("mock:", "")]
                   : `<img src="${item.image || FALLBACK_IMG}" onerror="this.src='${FALLBACK_IMG}'" alt="${title}" class="w-full h-full object-cover">`
