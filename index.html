@@ -201,6 +201,20 @@
       transform: scale(1.045);
     }
 
+    /* ===== Products ===== */
+    .matal-prd-grid { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+    .matal-prd-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 1.5rem; background: #FAF8F5; color: #1F2633; }
+    .matal-prd-media { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; background: #283040; }
+    .matal-prd-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); }
+    .matal-prd-card:hover .matal-prd-media img { transform: scale(1.04); }
+    .matal-prd-body { display: flex; flex-direction: column; flex: 1; gap: 14px; padding: 24px; }
+    @media (min-width: 768px) {
+      .matal-prd-grid.is-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .matal-prd-grid.is-single .matal-prd-card { flex-direction: row; align-items: stretch; }
+      .matal-prd-grid.is-single .matal-prd-media { width: 50%; aspect-ratio: auto; min-height: 360px; }
+      .matal-prd-grid.is-single .matal-prd-body { width: 50%; padding: 36px; justify-content: center; }
+    }
+
     /* 7) Respect reduced-motion preferences */
     @media (prefers-reduced-motion: reduce) {
       .hero-rise, #home::before { animation: none !important; opacity: 1 !important; transform: none !important; }
@@ -452,6 +466,7 @@
         <nav class="hidden sm:flex items-center gap-7 text-sm text-white/85">
           <a href="#home" class="hover:text-matal-gold transition">الرئيسية</a>
           <a href="#services" class="hover:text-matal-gold transition">خدماتنا</a>
+          <a href="#products" data-products-link class="hover:text-matal-gold transition">منتجاتنا</a>
           <a href="#contact" class="hover:text-matal-gold transition">تواصل</a>
         </nav>
 
@@ -490,10 +505,16 @@
         تصميم مواقع، هوية بصرية، وإدارة حسابات السوشيال ميديا
       </p>
 
-      <a href="#services" class="matal-shine inline-flex items-center gap-2 px-7 py-3 rounded-full bg-matal-gold text-matal-navy font-semibold text-sm hover:bg-matal-goldHover transition shadow-lg hero-rise hero-delay-4">
-        استكشف خدماتنا
-        <i class="fa-solid fa-arrow-down text-xs"></i>
-      </a>
+      <div class="flex flex-wrap items-center justify-center gap-3 hero-rise hero-delay-4">
+        <a id="hero-cta-services" href="#services" class="matal-shine inline-flex items-center gap-2 px-7 py-3 rounded-full bg-matal-gold text-matal-navy font-semibold text-sm hover:bg-matal-goldHover transition shadow-lg">
+          استكشف خدماتنا
+          <i class="fa-solid fa-arrow-down text-xs"></i>
+        </a>
+        <a id="hero-cta-products" href="#products" data-products-link class="inline-flex items-center gap-2 px-7 py-3 rounded-full border border-matal-gold/70 text-matal-gold font-semibold text-sm hover:bg-matal-gold hover:text-matal-navy transition">
+          شوف منتجاتنا
+          <i class="fa-solid fa-arrow-down text-xs"></i>
+        </a>
+      </div>
 
       <div class="relative mt-16 w-full max-w-md h-52 sm:h-64 flex items-end justify-center overflow-hidden">
         <div class="absolute bottom-0 w-72 h-72 sm:w-80 sm:h-80 rounded-t-full border border-white/10 pointer-events-none"></div>
@@ -534,8 +555,27 @@
           </div>
   </section>
 
+  <!-- قسم منتجاتنا -->
+  <section id="products" class="social-pattern-dark text-white py-20 px-4 sm:px-6">
+    <div class="max-w-5xl mx-auto">
+      <div class="text-center mb-12 scroll-zoom">
+        <h2 class="text-3xl sm:text-5xl font-bold tracking-tight">منتجاتنا</h2>
+        <div class="w-14 h-1 rounded-full bg-gradient-to-l from-transparent via-matal-gold to-transparent mx-auto mt-3 mb-4"></div>
+        <p id="products-sub" class="text-white/70 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">أدوات جاهزة من مطل، تدخل عليها وتبدأ تستخدمها على طول</p>
+        <button type="button" id="btn-add-product" class="hidden admin-only mt-5 px-5 py-2.5 rounded-full bg-matal-gold text-matal-navy text-sm font-semibold hover:bg-matal-goldHover transition shadow-md">
+          <i class="fa-solid fa-plus ml-1"></i> إضافة منتج جديد
+        </button>
+      </div>
+      <div id="products-list" class="matal-prd-grid">
+        <div class="text-center py-10 text-white/60">
+          <i class="fa-solid fa-circle-notch fa-spin text-2xl text-matal-gold"></i>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- القسم الثالث: نماذج أعمالنا -->
-  <section id="portfolio" class="social-pattern-light pt-8 pb-24 px-4 sm:px-6">
+  <section id="portfolio" class="social-pattern-light pt-20 pb-24 px-4 sm:px-6">
     <div class="max-w-5xl mx-auto">
       <div class="text-center mb-10">
         <h2 class="text-3xl sm:text-4xl font-bold text-matal-navy">نماذج أعمالنا</h2>
@@ -617,6 +657,7 @@
               <option value="تصميم مواقع">تصميم مواقع</option>
               <option value="باقات التصميم الجاهزة">باقات التصميم الجاهزة</option>
               <option value="اشتراكات إدارة الحسابات">اشتراكات إدارة الحسابات</option>
+              <option value="منتجات مطل">منتجات مطل</option>
             </select>
           </div>
           <div>
@@ -627,6 +668,8 @@
               <option value="متجر إلكتروني">متجر إلكتروني</option>
               <option value="هوية بصرية">لوجو وهوية بصرية</option>
               <option value="إدارة سوشيال ميديا">إدارة حسابات السوشيال ميديا</option>
+              <option value="المنيو الرقمي">المنيو الرقمي (مطل منيو)</option>
+              <option value="منتج آخر">منتج تاني من منتجاتنا</option>
             </select>
           </div>
         </div>
@@ -765,6 +808,70 @@
     </div>
   </div>
 
+  <!-- نافذة إضافة / تعديل منتج -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <h3 id="product-modal-title" class="text-xl font-bold text-matal-navy">إضافة منتج جديد</h3>
+        <button type="button" class="close-modal w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="product-form" class="space-y-4">
+        <input type="hidden" id="product-id">
+        <div>
+          <label for="product-title" class="block text-sm font-medium mb-1">اسم المنتج *</label>
+          <input id="product-title" type="text" required placeholder="مثال: المنيو الرقمي" class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold">
+        </div>
+        <div>
+          <label for="product-desc" class="block text-sm font-medium mb-1">الوصف المختصر *</label>
+          <textarea id="product-desc" rows="2" required class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold"></textarea>
+        </div>
+        <div>
+          <label for="product-bullets" class="block text-sm font-medium mb-1">المميزات (كل ميزة في سطر - اختياري)</label>
+          <textarea id="product-bullets" rows="3" class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="product-status" class="block text-sm font-medium mb-1">الحالة</label>
+            <select id="product-status" class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold">
+              <option value="live">متاح دلوقتي</option>
+              <option value="soon">قريبًا</option>
+            </select>
+          </div>
+          <div>
+            <label for="product-price" class="block text-sm font-medium mb-1">السعر (اختياري)</label>
+            <input id="product-price" type="text" placeholder="مثال: مجاني" class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold">
+          </div>
+        </div>
+        <div>
+          <label for="product-link" class="block text-sm font-medium mb-1">رابط المنتج <span id="product-link-star">*</span></label>
+          <input id="product-link" type="url" dir="ltr" placeholder="https://example.com" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+        </div>
+        <div>
+          <label for="product-btn" class="block text-sm font-medium mb-1">كلام الزرار (اختياري)</label>
+          <input id="product-btn" type="text" placeholder="ادخل على المنتج" class="w-full px-4 py-2.5 rounded-xl border border-black/15 focus:outline-none focus:border-matal-gold">
+        </div>
+        <div>
+          <label for="product-image" class="block text-sm font-medium mb-1">رابط الصورة (اختياري)</label>
+          <input id="product-image" type="text" dir="ltr" placeholder="https://example.com/image.jpg" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+        </div>
+        <details class="rounded-xl border border-black/10 p-3">
+          <summary class="text-sm font-medium cursor-pointer">النسخة الإنجليزي (اختياري)</summary>
+          <div class="space-y-3 mt-3">
+            <input id="product-title-en" type="text" dir="ltr" placeholder="Product name" aria-label="Product name" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+            <textarea id="product-desc-en" rows="2" dir="ltr" placeholder="Short description" aria-label="Short description" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold"></textarea>
+            <textarea id="product-bullets-en" rows="3" dir="ltr" placeholder="Features, one per line" aria-label="Features" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold"></textarea>
+            <input id="product-price-en" type="text" dir="ltr" placeholder="Price" aria-label="Price" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+            <input id="product-btn-en" type="text" dir="ltr" placeholder="Button text" aria-label="Button text" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+          </div>
+        </details>
+        <div class="flex gap-3 pt-2">
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-matal-gold text-matal-navy font-bold">حفظ المنتج</button>
+          <button type="button" class="close-modal px-5 py-3 rounded-xl bg-gray-100 font-medium">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- نافذة إضافة / تعديل نموذج عمل -->
   <div id="project-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -894,8 +1001,13 @@
     let servicesData = {};
     let projectsData = {};
     let socialsData = {};
+    let productsData = {};
+    let productsLoaded = false;   // وصل رد من قاعدة البيانات (أو فشلت القراءة)
+    let productsSeeded = false;   // المنتجات اتحفظت قبل كده في قاعدة البيانات
 
     const mockVisuals = {
+      matalmenu: `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="mmSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1537"/><stop offset=".62" stop-color="#2F62DB"/><stop offset="1" stop-color="#E8C3A4"/></linearGradient></defs><rect width="640" height="400" fill="url(#mmSky)"/><g fill="#fff" opacity=".75"><circle cx="523" cy="41" r="1.8"/><circle cx="165" cy="142" r="1.8"/><circle cx="29" cy="120" r="1"/><circle cx="14" cy="46" r="1"/><circle cx="154" cy="129" r="1.8"/><circle cx="133" cy="150" r="1"/><circle cx="343" cy="182" r="1.8"/><circle cx="553" cy="150" r="1.3"/><circle cx="118" cy="151" r="1"/><circle cx="264" cy="56" r="1.3"/><circle cx="53" cy="33" r="1.8"/><circle cx="473" cy="151" r="1"/><circle cx="74" cy="121" r="1.3"/><circle cx="527" cy="163" r="1.8"/><circle cx="214" cy="185" r="1.3"/><circle cx="473" cy="138" r="1.8"/><circle cx="499" cy="137" r="1"/><circle cx="545" cy="74" r="1.8"/><circle cx="217" cy="122" r="1"/><circle cx="436" cy="39" r="1.3"/><circle cx="462" cy="88" r="1"/><circle cx="256" cy="117" r="1"/><circle cx="227" cy="179" r="1.3"/><circle cx="135" cy="47" r="1.8"/><circle cx="384" cy="44" r="1.3"/><circle cx="150" cy="127" r="1"/><circle cx="106" cy="109" r="1.3"/><circle cx="176" cy="178" r="1"/><circle cx="175" cy="188" r="1.3"/><circle cx="537" cy="111" r="1.3"/><circle cx="441" cy="58" r="1.3"/><circle cx="336" cy="31" r="1.8"/><circle cx="384" cy="12" r="1.3"/><circle cx="577" cy="125" r="1.3"/></g><circle cx="318" cy="318" r="46" fill="#FF7A1A"/><path d="M-20 400L130 226L290 400z" fill="#2A5FE0"/><path d="M130 226L290 400H160z" fill="#1C48BE"/><path d="M330 400L500 210L680 400z" fill="#2A5FE0"/><path d="M500 210L680 400H530z" fill="#1C48BE"/><path d="M0 400V362H50V346H104V368H170V352H226V372H300V356H352V370H430V350H500V366H560V344H612V360H640V400z" fill="#070D26"/><g transform="rotate(-5 218 190)"><rect x="136" y="104" width="164" height="190" rx="18" fill="#fff"/><g transform="translate(155 122) scale(6)" shape-rendering="crispEdges"><rect x="0" y="0" width="7" height="7" fill="#1846C9"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#1846C9"/><rect x="14" y="0" width="7" height="7" fill="#1846C9"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#1846C9"/><rect x="0" y="14" width="7" height="7" fill="#1846C9"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#1846C9"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM12 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM20 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1z" fill="#0B1537"/></g><rect x="183" y="266" width="70" height="8" rx="4" fill="#FF7A1A"/></g><g transform="rotate(4 410 200)"><rect x="332" y="60" width="156" height="280" rx="24" fill="#0B1537"/><rect x="340" y="68" width="140" height="264" rx="17" fill="#FAF8F5"/><path d="M340 134V85a17 17 0 0 1 17-17h106a17 17 0 0 1 17 17v49z" fill="#1846C9"/><path d="M392 118V88l18 16 18-16v30h-7v-15l-11 10-11-10v15z" fill="#fff"/><circle cx="410" cy="86" r="4.5" fill="#FF7A1A"/><rect x="352" y="146" width="26" height="26" rx="6" fill="#C6945A"/><rect x="386" y="150" width="48" height="6" rx="3" fill="#1F2633"/><rect x="386" y="161" width="32" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="153" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="184" width="26" height="26" rx="6" fill="#98B396"/><rect x="386" y="188" width="40" height="6" rx="3" fill="#1F2633"/><rect x="386" y="199" width="24" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="191" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="222" width="26" height="26" rx="6" fill="#CCA97D"/><rect x="386" y="226" width="52" height="6" rx="3" fill="#1F2633"/><rect x="386" y="237" width="36" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="229" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="260" width="26" height="26" rx="6" fill="#C6945A"/><rect x="386" y="264" width="44" height="6" rx="3" fill="#1F2633"/><rect x="386" y="275" width="28" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="267" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="302" width="116" height="18" rx="9" fill="#0B1537"/></g></svg>`,
+
       web: `<div class="w-full h-full bg-gradient-to-br from-[#EAE6DE] to-[#B7C6B8] p-4 flex items-center justify-center relative overflow-hidden select-none">
         <div class="w-[82%] bg-[#F4F1EB] rounded-xl shadow-2xl -rotate-2 overflow-hidden border border-black/5">
           <div class="px-3 py-1.5 bg-[#ECE8E0] flex items-center justify-between border-b border-black/5">
@@ -1049,6 +1161,24 @@
         desc: "تصوّر بسيط لطريقة تنظيم المحتوى الشهري من التخطيط للنشر.",
         bullets: ["إدارة حسابات السوشيال ميديا", "تصميم المحتوى الشهري", "جدولة ونشر المنشورات"],
         image: "mock:social"
+      }
+    };
+
+    const defaultProducts = {
+      prd_menu: {
+        title: "المنيو الرقمي",
+        desc: "منيو لمطعمك برابط خاص وكود QR جاهز للطباعة. غيّر السعر من موبايلك، والكود المطبوع يفضل زي ما هو.",
+        bullets: ["رابط خاص وكود QR ثابت", "تعديل الأصناف والأسعار من الموبايل", "بوستر وكروت ترابيزات جاهزة للطباعة"],
+        price: "مجاني",
+        button: "ادخل على المنيو الرقمي",
+        titleEn: "Digital Menu",
+        descEn: "A menu for your restaurant with its own link and a print-ready QR code. Change a price from your phone and the printed code stays the same.",
+        bulletsEn: ["Own link and a permanent QR code", "Edit items and prices from your phone", "Print-ready poster and table cards"],
+        priceEn: "Free",
+        buttonEn: "Open the Digital Menu",
+        link: "https://www.easymenu.work.gd/",
+        image: "mock:matalmenu",
+        status: "live"
       }
     };
 
@@ -1923,6 +2053,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       }
       syncContactEmail();
       renderServices();
+      renderProducts();
       renderProjects();
       renderSocials();
       observeScrollZoom();
@@ -1977,6 +2108,84 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       observeScrollZoom();
     }
 
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function safeLink(v) {
+      try {
+        const u = new URL(String(v || "").trim());
+        return ["http:", "https:"].includes(u.protocol) ? u.href : "";
+      } catch { return ""; }
+    }
+
+    // بديل الصورة للمنتجات اللي من غير صورة
+    const PRODUCT_LOGO_TILE = `<div class="w-full h-full min-h-[200px] flex items-center justify-center"><svg class="w-32" viewBox="0 0 120 100" fill="none" aria-hidden="true"><path d="M5 95 L32 22 L60 95 Z" fill="#415950"/><path d="M52 95 L86 14 L115 95 Z" fill="#415950"/><circle cx="60" cy="18" r="9" fill="#CCA97D"/><path d="M5 10 V95 H20 V42 L60 80 L100 42 V95 H115 V10 L60 62 L5 10 Z" fill="#F3F0EA"/></svg></div>`;
+
+    // المنيو الرقمي يظهر تلقائيًا لحد ما المنتجات تتحفظ في قاعدة البيانات أول مرة
+    function visibleProducts() {
+      if (Object.keys(productsData || {}).length) return productsData;
+      return productsSeeded ? {} : defaultProducts;
+    }
+
+    function renderProducts() {
+      const list = document.getElementById("products-list");
+      if (!list || !productsLoaded) return;
+      const en = currentLang === "en";
+      const entries = Object.entries(visibleProducts());
+
+      // لو مفيش منتجات، القسم وروابطه يختفوا عن الزوار
+      const show = isAdmin || entries.length > 0;
+      document.getElementById("products").classList.toggle("hidden", !show);
+      document.querySelectorAll("[data-products-link]").forEach((a) => { a.style.display = show ? "" : "none"; });
+
+      list.classList.toggle("is-single", entries.length === 1);
+      list.classList.toggle("is-many", entries.length > 1);
+      if (!entries.length) {
+        list.innerHTML = `<div class="text-center py-10 text-white/60 border-2 border-dashed border-white/20 rounded-3xl">${en ? "No products yet. Add your first one." : "لا توجد منتجات حالياً، اضغط «إضافة منتج جديد»."}</div>`;
+        return;
+      }
+
+      list.innerHTML = entries.map(([id, item]) => {
+        const pick = (key) => (en && item[key + "En"]) || item[key] || "";
+        const title = esc(pick("title"));
+        const enBullets = Array.isArray(item.bulletsEn) && item.bulletsEn.length ? item.bulletsEn : null;
+        const bullets = (en && enBullets) || (Array.isArray(item.bullets) ? item.bullets : []);
+        const soon = item.status === "soon";
+        const link = soon ? "" : safeLink(item.link);
+        const image = item.image || "";
+        const mock = image.startsWith("mock:") ? mockVisuals[image.replace("mock:", "")] : "";
+        const media = mock || !image ? (mock || PRODUCT_LOGO_TILE) : `<img src="${esc(image)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" alt="${title}">`;
+        const price = pick("price");
+        const button = pick("button") || (en ? "Open product" : "ادخل على المنتج");
+        return `
+          <article class="matal-prd-card scroll-zoom" data-product-title="${title}" data-product-link="${esc(link)}">
+            ${link
+              ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="matal-prd-media" aria-label="${title}">${media}</a>`
+              : `<div class="matal-prd-media">${media}</div>`}
+            <div class="matal-prd-body">
+              <div class="flex items-start justify-between gap-3">
+                <h3 class="text-2xl sm:text-3xl font-bold leading-snug">${title}</h3>
+                ${isAdmin ? `
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="window.editProduct('${esc(id)}')" class="w-8 h-8 rounded-lg bg-matal-navy text-white text-xs hover:bg-matal-gold hover:text-matal-navy transition" title="${en ? "Edit" : "تعديل"}"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" onclick="window.deleteProduct('${esc(id)}')" class="w-8 h-8 rounded-lg bg-red-100 text-red-700 text-xs hover:bg-red-200 transition" title="${en ? "Delete" : "حذف"}"><i class="fa-solid fa-trash"></i></button>
+                  </div>` : ""}
+              </div>
+              <p class="text-matal-muted text-sm sm:text-base leading-relaxed">${esc(pick("desc"))}</p>
+              ${bullets.length ? `<ul class="space-y-2 text-sm font-medium">${bullets.map((b) => `<li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-matal-sage text-xs mt-1.5" aria-hidden="true"></i><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}
+              <div class="flex flex-wrap items-center gap-4 mt-auto pt-3">
+                ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="matal-shine inline-flex items-center gap-2 px-6 py-3 rounded-full bg-matal-navy text-matal-gold text-sm font-bold hover:bg-matal-navyLight transition">${esc(button)} <i class="fa-solid ${en ? "fa-arrow-right" : "fa-arrow-left"} text-xs"></i></a>` : ""}
+                ${soon ? `<span class="px-5 py-2.5 rounded-full bg-matal-cardSand text-matal-navy text-sm font-bold">${en ? "Coming soon" : "قريبًا"}</span>` : ""}
+                ${price ? `<span class="text-sm font-bold text-matal-sage">${esc(price)}</span>` : ""}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+      observeScrollZoom();
+    }
+
     function renderSocials() {
       const container = document.getElementById("socials-container");
       if (!container) return;
@@ -2013,6 +2222,16 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         }
       }, { onlyOnce: true });
 
+      onValue(ref(db, "meta/seeded_products"), (seedSnap) => {
+        if (seedSnap.exists()) return;
+        onValue(ref(db, "products"), async (prdSnap) => {
+          try {
+            if (!prdSnap.exists()) await set(ref(db, "products"), defaultProducts);
+            await set(ref(db, "meta/seeded_products"), true);
+          } catch {}
+        }, { onlyOnce: true });
+      }, { onlyOnce: true });
+
       onValue(ref(db, "meta/seeded_projects"), (seedSnap) => {
         if (!seedSnap.exists()) {
           set(ref(db, "projects"), defaultProjects).catch(() => {});
@@ -2046,6 +2265,27 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       renderServices();
     });
 
+    onValue(ref(db, "meta/seeded_products"), (snap) => {
+      productsSeeded = snap.val() === true;
+      renderProducts();
+    }, () => {});
+
+    onValue(ref(db, "products"), (snap) => {
+      productsData = snap.exists() ? snap.val() : {};
+      productsLoaded = true;
+      renderProducts();
+    }, () => {
+      productsLoaded = true;
+      renderProducts();
+    });
+
+    // لو قاعدة البيانات اتأخرت، اعرض المنيو الرقمي بدل علامة التحميل
+    setTimeout(() => {
+      if (productsLoaded) return;
+      productsLoaded = true;
+      renderProducts();
+    }, 4000);
+
     onValue(ref(db, "projects"), (snap) => {
       projectsData = snap.exists() ? snap.val() : {};
       renderProjects();
@@ -2060,11 +2300,14 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
     const i18n = {
       ar: {
         dir: "rtl", toggle: "EN",
-        nav: ["الرئيسية", "خدماتنا", "تواصل"],
+        nav: ["الرئيسية", "خدماتنا", "منتجاتنا", "تواصل"],
         authBtn: "إنشاء حساب / دخول",
         heroTitle: "من هنا تُرى علامتك",
         heroSub: "تصميم مواقع، هوية بصرية، وإدارة حسابات السوشيال ميديا",
         heroCta: "استكشف خدماتنا",
+        heroCtaProducts: "شوف منتجاتنا",
+        productsTitle: "منتجاتنا",
+        productsSub: "أدوات جاهزة من مطل، تدخل عليها وتبدأ تستخدمها على طول",
         servicesTitle: "خدماتنا",
         servicesSub: "نحوّل فكرة مشروعك لهوية واضحة وحضور رقمي يشدّ الانتباه من أول نظرة",
         portfolioTitle: "نماذج أعمالنا",
@@ -2086,11 +2329,14 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       },
       en: {
         dir: "ltr", toggle: "عربي",
-        nav: ["Home", "Services", "Contact"],
+        nav: ["Home", "Services", "Products", "Contact"],
         authBtn: "Sign up / Login",
         heroTitle: "Where your brand is seen",
         heroSub: "Web design, visual identity, and social media management",
         heroCta: "Explore services",
+        heroCtaProducts: "See our products",
+        productsTitle: "Our Products",
+        productsSub: "Ready-made tools from Matal that you can open and start using right away",
         servicesTitle: "Our Services",
         servicesSub: "Explore our services and illustrative work samples.",
         portfolioTitle: "Our Portfolio",
@@ -2132,8 +2378,15 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       if (heroH1) heroH1.textContent = t.heroTitle;
       const heroP = document.querySelector("#home h1 + p");
       if (heroP) heroP.textContent = t.heroSub;
-      const heroCta = document.querySelector("#home a[href='#services']");
+      const heroCta = document.getElementById("hero-cta-services");
       if (heroCta) heroCta.innerHTML = `${t.heroCta} <i class="fa-solid fa-arrow-down text-xs"></i>`;
+      const heroCtaPrd = document.getElementById("hero-cta-products");
+      if (heroCtaPrd) heroCtaPrd.innerHTML = `${t.heroCtaProducts} <i class="fa-solid fa-arrow-down text-xs"></i>`;
+
+      const prdH2 = document.querySelector("#products h2");
+      if (prdH2) prdH2.textContent = t.productsTitle;
+      const prdP = document.getElementById("products-sub");
+      if (prdP) prdP.textContent = t.productsSub;
 
       const srvH2 = document.querySelector("#services h2");
       if (srvH2) srvH2.textContent = t.servicesTitle;
@@ -2184,6 +2437,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       if (topLink) topLink.textContent = t.backTop;
 
       renderServices();
+      renderProducts();
       renderProjects();
       renderSocials();
     }
@@ -2276,6 +2530,96 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         showToast("تم حفظ الخدمة");
         document.getElementById("service-modal").classList.add("hidden");
       } catch { showToast("تعذر الحفظ في Firebase", "error"); }
+    });
+
+    // ===== إدارة المنتجات =====
+    const prdField = (name) => document.getElementById("product-" + name);
+    const splitLines = (v) => v.split("\n").map((x) => x.trim()).filter(Boolean);
+
+    function syncProductLinkRule() {
+      const live = prdField("status").value === "live";
+      prdField("link").required = live;
+      prdField("link-star").classList.toggle("hidden", !live);
+    }
+    prdField("status").addEventListener("change", syncProductLinkRule);
+
+    function openProductModal(id = "", item = {}) {
+      prdField("form").reset();
+      prdField("id").value = id;
+      prdField("title").value = item.title || "";
+      prdField("desc").value = item.desc || "";
+      prdField("bullets").value = (item.bullets || []).join("\n");
+      prdField("status").value = item.status === "soon" ? "soon" : "live";
+      prdField("price").value = item.price || "";
+      prdField("link").value = item.link || "";
+      prdField("btn").value = item.button || "";
+      prdField("image").value = item.image || "";
+      prdField("title-en").value = item.titleEn || "";
+      prdField("desc-en").value = item.descEn || "";
+      prdField("bullets-en").value = (item.bulletsEn || []).join("\n");
+      prdField("price-en").value = item.priceEn || "";
+      prdField("btn-en").value = item.buttonEn || "";
+      prdField("modal-title").textContent = id
+        ? (currentLang === "en" ? "Edit Product" : "تعديل المنتج")
+        : (currentLang === "en" ? "Add New Product" : "إضافة منتج جديد");
+      syncProductLinkRule();
+      prdField("modal").classList.remove("hidden");
+    }
+
+    document.getElementById("btn-add-product").addEventListener("click", () => openProductModal());
+
+    window.editProduct = (id) => {
+      const item = visibleProducts()[id];
+      if (item) openProductModal(id, item);
+    };
+
+    window.deleteProduct = (id) => {
+      askDeleteConfirmation(
+        currentLang === "en" ? "Are you sure you want to delete this product?" : "هل أنت متأكد من حذف هذا المنتج؟",
+        async () => {
+          try {
+            await set(ref(db, "meta/seeded_products"), true).catch(() => {});
+            await remove(ref(db, `products/${id}`));
+            showToast(currentLang === "en" ? "Product deleted" : "تم حذف المنتج");
+          } catch { showToast(currentLang === "en" ? "Failed to delete" : "تعذر الحذف", "error"); }
+        }
+      );
+    };
+
+    document.getElementById("product-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = prdField("id").value;
+      const link = prdField("link").value.trim();
+      if (link && !safeLink(link)) {
+        showToast(currentLang === "en" ? "The link must start with https://" : "الرابط لازم يبدأ بـ https://", "error");
+        return;
+      }
+      const payload = {
+        title: prdField("title").value.trim(),
+        desc: prdField("desc").value.trim(),
+        bullets: splitLines(prdField("bullets").value),
+        status: prdField("status").value,
+        price: prdField("price").value.trim(),
+        link,
+        button: prdField("btn").value.trim(),
+        image: prdField("image").value.trim(),
+        titleEn: prdField("title-en").value.trim(),
+        descEn: prdField("desc-en").value.trim(),
+        bulletsEn: splitLines(prdField("bullets-en").value),
+        priceEn: prdField("price-en").value.trim(),
+        buttonEn: prdField("btn-en").value.trim()
+      };
+      try {
+        // لو المنيو الافتراضي لسه ما اتحفظش، احفظه الأول عشان ما يختفيش مع أول إضافة
+        if (!productsSeeded && !Object.keys(productsData || {}).length) {
+          await set(ref(db, "products"), defaultProducts);
+          await set(ref(db, "meta/seeded_products"), true).catch(() => {});
+        }
+        if (id) await set(ref(db, `products/${id}`), payload);
+        else await push(ref(db, "products"), payload);
+        showToast(currentLang === "en" ? "Product saved" : "تم حفظ المنتج");
+        prdField("modal").classList.add("hidden");
+      } catch { showToast(currentLang === "en" ? "Could not save to Firebase" : "تعذر الحفظ في Firebase", "error"); }
     });
 
     document.getElementById("btn-add-project").addEventListener("click", () => {
@@ -2861,6 +3205,16 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         .filter(Boolean);
     }
 
+    function publicProducts() {
+      if (adminActive()) return [];
+      return Array.from(document.querySelectorAll("#products-list [data-product-title]"))
+        .slice(0, 6)
+        .map(el => ({
+          name: (el.dataset.productTitle || "").slice(0, 60),
+          link: (el.dataset.productLink || "").slice(0, 100) || undefined
+        }));
+    }
+
     function buildPageContext() {
       if (blocked()) return "{}";
       const services = publicServices();
@@ -2870,6 +3224,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         visibleService: currentService,
         visibleProject: currentProject,
         serviceNames: services.map(s => s.title),
+        products: publicProducts(),
         serviceDetails: selectedService || undefined,
         portfolio: publicProjects(),
         knownBrand: brand || undefined
@@ -2957,6 +3312,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       const items = [
         { label: choose("خدماتكم", "Services"), prompt: choose("بتقدموا إيه في مطل؟", "What services does Matal offer?") },
         { label: choose("عندي مشروع", "My project"), prompt: choose("عندي فكرة مشروع ومحتاج مساعدتك", "I have a project idea and need help") },
+        { label: choose("منتجاتكم", "Products"), section: "products" },
         { label: choose("وريني شغلكم", "Portfolio"), section: "portfolio" },
         { label: choose("تواصل معاكم", "Contact"), section: "contact" }
       ];
@@ -3532,7 +3888,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
 
     function goTo(section) {
       if (blocked()) return;
-      const allowed = ["home", "services", "portfolio", "contact", "compare-box"];
+      const allowed = ["home", "services", "products", "portfolio", "contact", "compare-box"];
       if (!allowed.includes(section)) return;
       const target = page(section);
       if (!target) return;
@@ -3553,6 +3909,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       if (normalized.length > 65) return null;
       if (/قبل وبعد|المقارنه|المقارنة|before and after/.test(normalized)) return "compare-box";
       if (/شغلكم|اعمالكم|المعرض|اعمالك|portfolio|your work/.test(normalized)) return "portfolio";
+      if (/منتجات|المنتجات|المنيو|products|digital menu/.test(normalized)) return "products";
       if (/الخدمات|خدماتكم|services/.test(normalized)) return "services";
       if (/التواصل|تواصل معاكم|contact/.test(normalized)) return "contact";
       if (/الرئيسية|الصفحة الرئيسية|home/.test(normalized)) return "home";
@@ -3858,6 +4215,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       if (currentProject) return choose(`إيه أكتر حاجة عجبتك في «${currentProject}»؟ 👀`, `What caught your eye about ${currentProject}?`);
       switch (currentSection) {
         case "services": return choose("محتار تبدأ بأنهي خدمة؟ احكيلي عن مشروعك ❤️", "Not sure which service you need? Tell me about your project.");
+        case "products": return choose("عندك مطعم أو كافيه؟ جرّب المنيو الرقمي بتاعنا 👀", "Run a restaurant or café? Try our digital menu 👀");
         case "portfolio": return choose("تحب نتخيل شكل البراند بتاعك مع بعض؟", "Want to imagine your brand together?");
         case "contact": return choose("لو محتار تكتب إيه عن مشروعك، أساعدك ترتب أفكارك.", "Need help putting your project brief together?");
         case "home": return choose("أنا طَلّول، صاحبك من مطل 👋 لو محتاج حاجة ناديني!", "Hey, I'm Talloul! Let me know if you need anything.");
@@ -3881,7 +4239,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
 
     function inspectPage() {
       if (blocked() || document.hidden) return;
-      const section = mostVisible([page("home"), page("services"), page("portfolio"), page("contact")]);
+      const section = mostVisible([page("home"), page("services"), page("products"), page("portfolio"), page("contact")]);
       const newSection = section?.id || currentSection;
       let newService = "", newProject = "";
       if (newSection === "services") {
@@ -3909,7 +4267,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
     }
 
     window.addEventListener("scroll", queueInspect, { passive: true });
-    for (const id of ["services-list", "portfolio-grid"]) {
+    for (const id of ["services-list", "products-list", "portfolio-grid"]) {
       const target = page(id);
       if (target) new MutationObserver(queueInspect).observe(target, { childList: true });
     }
