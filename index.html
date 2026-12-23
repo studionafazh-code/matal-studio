@@ -1003,6 +1003,7 @@
     let socialsData = {};
     let productsData = {};
     let productsLoaded = false;   // وصل رد من قاعدة البيانات (أو فشلت القراءة)
+    let productsReadable = false; // قاعدة البيانات سمحت بقراءة المنتجات فعلًا
     let productsSeeded = false;   // المنتجات اتحفظت قبل كده في قاعدة البيانات
 
     const mockVisuals = {
@@ -2125,7 +2126,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
     // المنيو الرقمي يظهر تلقائيًا لحد ما المنتجات تتحفظ في قاعدة البيانات أول مرة
     function visibleProducts() {
       if (Object.keys(productsData || {}).length) return productsData;
-      return productsSeeded ? {} : defaultProducts;
+      return productsReadable && productsSeeded ? {} : defaultProducts;
     }
 
     function renderProducts() {
@@ -2222,12 +2223,12 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         }
       }, { onlyOnce: true });
 
-      onValue(ref(db, "meta/seeded_products"), (seedSnap) => {
+      onValue(ref(db, "meta/products_ready"), (seedSnap) => {
         if (seedSnap.exists()) return;
         onValue(ref(db, "products"), async (prdSnap) => {
           try {
             if (!prdSnap.exists()) await set(ref(db, "products"), defaultProducts);
-            await set(ref(db, "meta/seeded_products"), true);
+            await set(ref(db, "meta/products_ready"), true);
           } catch {}
         }, { onlyOnce: true });
       }, { onlyOnce: true });
@@ -2265,16 +2266,18 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       renderServices();
     });
 
-    onValue(ref(db, "meta/seeded_products"), (snap) => {
+    onValue(ref(db, "meta/products_ready"), (snap) => {
       productsSeeded = snap.val() === true;
       renderProducts();
     }, () => {});
 
     onValue(ref(db, "products"), (snap) => {
       productsData = snap.exists() ? snap.val() : {};
+      productsReadable = true;
       productsLoaded = true;
       renderProducts();
     }, () => {
+      productsReadable = false;
       productsLoaded = true;
       renderProducts();
     });
@@ -2573,13 +2576,21 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       if (item) openProductModal(id, item);
     };
 
+    // من غير صلاحية products في Firebase مفيش حفظ ولا مسح، فنقول السبب بوضوح
+    function productsBlocked() {
+      if (productsReadable) return false;
+      showToast(currentLang === "en" ? "Firebase is blocking products. Add the \"products\" rule first." : "Firebase رافض المنتجات. ضيف صلاحية products في Rules الأول.", "error");
+      return true;
+    }
+
     window.deleteProduct = (id) => {
+      if (productsBlocked()) return;
       askDeleteConfirmation(
         currentLang === "en" ? "Are you sure you want to delete this product?" : "هل أنت متأكد من حذف هذا المنتج؟",
         async () => {
           try {
-            await set(ref(db, "meta/seeded_products"), true).catch(() => {});
             await remove(ref(db, `products/${id}`));
+            await set(ref(db, "meta/products_ready"), true).catch(() => {});
             showToast(currentLang === "en" ? "Product deleted" : "تم حذف المنتج");
           } catch { showToast(currentLang === "en" ? "Failed to delete" : "تعذر الحذف", "error"); }
         }
@@ -2588,6 +2599,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
 
     document.getElementById("product-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (productsBlocked()) return;
       const id = prdField("id").value;
       const link = prdField("link").value.trim();
       if (link && !safeLink(link)) {
@@ -2613,7 +2625,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         // لو المنيو الافتراضي لسه ما اتحفظش، احفظه الأول عشان ما يختفيش مع أول إضافة
         if (!productsSeeded && !Object.keys(productsData || {}).length) {
           await set(ref(db, "products"), defaultProducts);
-          await set(ref(db, "meta/seeded_products"), true).catch(() => {});
+          await set(ref(db, "meta/products_ready"), true).catch(() => {});
         }
         if (id) await set(ref(db, `products/${id}`), payload);
         else await push(ref(db, "products"), payload);
