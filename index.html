@@ -2131,8 +2131,8 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
       return CARD_LIVE ? { ...list, prd_card: cardProduct } : list;
     }
 
-    // مطل لويلتي كارد: مخفي عن الكل لحد ما المنتج يتجرب. يوم النشر خليها true
-    const CARD_LIVE = false;
+    // مطل لويلتي كارد: false يخفيه من الصفحة الرئيسية
+    const CARD_LIVE = true;
     const cardProduct = {
       title: "مطل لويلتي كارد",
       desc: "زبونك ياخد ختم كل زيارة على موبايله، ولما يكمّل ياخد هديته. من غير تطبيق ومن غير ورق.",
