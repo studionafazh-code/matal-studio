@@ -5,7 +5,7 @@
   "vars": { "SUPABASE_URL": "https://uozhjhdulsllldgihyzb.supabase.co", "SUPABASE_KEY": "sb_publishable_B6n59E98iGICLJsReZkz_w_rdBn9SL_", "SITES": "https://matal-studio.work.gd" },
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "kv_namespaces": [{ "binding": "BACKUPS", "id": "SET_BEFORE_LAUNCH" }],
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "c9171fc274de46869e97d9df90a3d71a" }],
   "triggers": { "crons": ["23 1 * * *"] },
   "env": {
     "trial": {
