@@ -1,0 +1,19 @@
+// Two copies of one server. "trial" also serves the pages, on the trial database. Secrets are set with `wrangler secret put`: GATE_SECRET, BACKUP_KEY.
+{
+  "name": "matal-card", "main": "src/worker.js", "compatibility_date": "2026-06-01", "workers_dev": true, "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": { "SUPABASE_URL": "https://uozhjhdulsllldgihyzb.supabase.co", "SUPABASE_KEY": "sb_publishable_B6n59E98iGICLJsReZkz_w_rdBn9SL_", "SITES": "https://matal-studio.work.gd" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "kv_namespaces": [{ "binding": "BACKUPS", "id": "SET_BEFORE_LAUNCH" }],
+  "triggers": { "crons": ["23 1 * * *"] },
+  "env": {
+    "trial": {
+      "name": "matal-card-trial", "main": "src/trial.js",
+      "vars": { "SUPABASE_URL": "https://invrtamzdcpkwswqrknt.supabase.co", "SUPABASE_KEY": "sb_publishable_xG8hD3aSP2IqvfLNY7oJSQ_hSP5vWjS", "SITES": "" },
+      "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
+      "kv_namespaces": [{ "binding": "BACKUPS", "id": "1566af75b6e342ac8e6bbef0f63439d0" }],
+      "triggers": { "crons": ["23 1 * * *"] }
+    }
+  }
+}
