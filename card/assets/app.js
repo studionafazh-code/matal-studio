@@ -1,6 +1,6 @@
 // The owner: make a card in a few short steps, then watch it work.
 import { HOME, API } from './config.js';
-import { el, $, call, ask, toast, html, shape, SHAPES, cardView, qrSvg, stampsWord, store, watchErrors, digits } from './kit.js';
+import { el, $, call, ask, toast, html, shape, SHAPES, cardView, qrSvg, stampsWord, store, watchErrors, digits, personCard, stamps } from './kit.js';
 import { mountAuth, bearer, hasSession, db } from './auth.js';
 import { save as print } from './print.js';
 
@@ -14,7 +14,7 @@ const say = e => SAY[e] || SAY.busy;
 let me, shop, timer;
 async function api(path, body) { const r = await call('o/' + path, body, await bearer().catch(() => '')); if (r.error === 'not_signed_in') { signIn(); return { error: 'not_signed_in' }; } return r; }
 
-function signIn() { clearInterval(timer); const box = el('div', { class: 'auth' }); root.replaceChildren(el('section', { class: 'enter' }, el('h1', {}, 'سجّل دخولك'), el('p', {}, 'اكتب إيميلك ونبعتلك كود تدخل بيه، وبعدها اعمل محلك وضيف زباينك.'), box)); mountAuth(box, load); }
+function signIn() { clearInterval(timer); const box = el('div', { class: 'auth' }); root.replaceChildren(el('section', { class: 'enter box' }, el('h1', {}, 'سجّل دخولك'), el('p', {}, 'اكتب إيميلك ونبعتلك كود تدخل بيه، وبعدها اعمل محلك وضيف زباينك.'), box)); mountAuth(box, load); }
 async function load() {
   root.replaceChildren(el('p', { class: 'wait', role: 'status' }, 'ثانية…')); const r = await api('me');
   if (r.error === 'not_signed_in') return; if (r.error) return root.replaceChildren(el('section', { class: 'wait' }, el('p', {}, say(r.error)), el('button', { class: 'btn', onclick: load }, 'جرّب تاني')));
@@ -69,44 +69,47 @@ const copy = (t, done) => el('button', { class: 'btn line', type: 'button', oncl
 const pinBox = f => el('div', { class: 'pin' }, el('span', {}, 'كود الكاشير'), el('b', {}, f.pin), el('span', {}, 'اللي معاه الكود ده بس يقدر يختم. اكتبه دلوقتي، مش هيظهر تاني. لو ضاع، اعمل كود جديد من "كود الكاشير".'));
 const printer = (kind, label, cls = 'btn') => { const b = el('button', { class: cls, type: 'button', onclick: async () => { b.disabled = true; b.textContent = 'بنجهّز الملف…'; try { await print(shop, kind); toast('الملف نزل على جهازك.'); } catch { toast('الملف ما اتعملش. جرّب تاني.'); } b.disabled = false; b.textContent = label; } }, label); return b; };
 const prints = () => el('div', { class: 'go' }, printer('poster', 'بوستر A4 للحيطة'), printer('counter', 'كارت A5 للكاونتر', 'btn line'));
-const cashierLink = () => el('li', {}, el('div', {}, el('b', {}, 'رابط الكاشير'), el('br'), el('a', { href: url('s'), target: '_blank', dir: 'ltr' }, show(url('s')))), copy(url('s'), 'رابط الكاشير اتنسخ.'));
-const links = () => el('ul', { class: 'lines' }, el('li', {}, el('div', {}, el('b', {}, 'رابط فتح كارت جديد'), el('br'), el('a', { href: url('c'), target: '_blank', dir: 'ltr' }, show(url('c')))), copy(url('c'), 'لينك الكارت اتنسخ.')), cashierLink());
+const cashierLink = () => el('li', {}, el('div', {}, el('b', {}, 'رابط الكاشير'), el('a', { href: url('s'), target: '_blank', dir: 'ltr' }, show(url('s')))), copy(url('s'), 'رابط الكاشير اتنسخ.'));
+const links = () => el('ul', { class: 'lines' }, el('li', {}, el('div', {}, el('b', {}, 'رابط فتح كارت جديد'), el('a', { href: url('c'), target: '_blank', dir: 'ltr' }, show(url('c')))), copy(url('c'), 'لينك الكارت اتنسخ.')), cashierLink());
 // ===== the board =====
 const when = t => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return d.toLocaleString('ar-EG-u-nu-latn', today ? { hour: 'numeric', minute: '2-digit' } : { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }); };
 // the shop: add a customer, or open one
+const people = n => n === 1 ? 'زبون واحد' : n === 2 ? 'زبونين' : n <= 10 ? `${n} زباين` : `${n} زبون`;
 function board(pin) {
-  clearInterval(timer); store.set('shop', shop.id); const paused = shop.status !== 'active', list = el('ul', { class: 'found' }), msg = el('p', { class: 'msg', role: 'status' }, 'ثانية…'); let wait, asked = 0;
+  clearInterval(timer); store.set('shop', shop.id); const paused = shop.status !== 'active', list = el('ul', { class: 'found' }), msg = el('p', { class: 'msg', role: 'status' }, 'ثانية…'); let wait, asked = 0, all = false;
+  const rest = el('button', { class: 'btn line', type: 'button', hidden: true, onclick: () => { all = true; fill(); } });
   const q = el('input', { class: 'in', id: 'pq', placeholder: 'دوّر بالاسم أو الكود', 'aria-label': 'دوّر على زبون', autocomplete: 'off', maxlength: 30, hidden: true, oninput: () => { clearTimeout(wait); wait = setTimeout(fill, 300); } });
   const fill = async () => {
     const mine = ++asked, r = await api('people', { shop: shop.id, q: q.value }); if (mine !== asked || !list.isConnected) return; if (r.error) { msg.textContent = say(r.error); return; }
-    q.hidden = r.total < 6 && !q.value; msg.textContent = r.list.length ? '' : q.value.trim() ? 'مفيش زبون كده.' : 'لسه مفيش زباين. دوس "ضيف زبون".';
-    list.replaceChildren(...r.list.map(c => el('li', {}, el('button', { type: 'button', onclick: () => person(c) }, el('bdi', {}, c.name || 'من غير اسم'), el('span', { class: 'cd4' }, c.code), el('small', {}, c.status === 'complete' ? 'كمل، ليه هدية' : `${c.stamps} من ${c.goal}`)))));
+    q.hidden = r.total < 6 && !q.value; count.textContent = r.total ? people(r.total) : ''; msg.textContent = r.list.length ? '' : q.value.trim() ? 'مفيش زبون كده.' : 'لسه مفيش زباين. دوس "ضيف زبون".';
+    const some = all || q.value ? r.list : r.list.slice(0, 12); rest.hidden = some.length === r.list.length; rest.textContent = `اعرض الباقي (${r.list.length - some.length})`;
+    list.replaceChildren(...some.map(c => personCard(shop, c, () => person(c))));
   };
-  const act = (t, f) => el('button', { class: 'btn line', onclick: f }, t);
+  const act = (t, f) => el('button', { type: 'button', onclick: f }, t), count = el('p', { class: 'count' });
   root.replaceChildren(...[me.shops.length > 1 && el('div', { class: 'shops kinds' }, me.shops.map(s => el('button', { 'aria-pressed': String(s === shop), onclick: () => { shop = s; board(); } }, s.name))),
-    el('h1', {}, shop.name), shop.status === 'paused' && el('p', { class: 'state' }, 'المحل واقف: الزباين والكاشير مش هيقدروا يفتحوا. الأختام محفوظة.'), shop.status === 'suspended' && el('p', { class: 'state' }, SAY.suspended),
-    pin?.pin && pinBox(pin), el('section', { class: 'people' }, el('button', { class: 'btn big deep', onclick: add }, 'ضيف زبون'), q, msg, list), el('ul', { class: 'lines' }, cashierLink()),
-    el('details', { class: 'fold' }, el('summary', {}, 'إعدادات المحل'), el('div', { class: 'acts' }, act('كود الكاشير', () => staff()), act('سجل الأحداث', () => log()), act('تعديل الكارت', edit), act('اطبع كود المحل', paper),
-      shop.status !== 'suspended' && act(paused ? 'شغّل المحل' : 'وقّف المحل', async () => { if (!paused && !await ask({ title: 'توقّف المحل؟', text: 'الزباين والكاشير مش هيقدروا يفتحوا لحد ما تشغّله تاني. الأختام مش بتضيع.', yes: 'وقّف' })) return; const r = await api('pause', { shop: shop.id, on: !paused }); if (r.error) return toast(say(r.error)); swap(r.shop); board(); }), me.can_create && act('محل جديد', () => wizard(() => board())), me.admin && act('إدارة مطل', studio))),
+    el('header', { class: 'head' }, el('div', {}, el('h1', {}, shop.name), count), el('button', { class: 'btn deep', onclick: add }, 'ضيف زبون')), shop.status === 'paused' && el('p', { class: 'state' }, 'المحل واقف: الزباين والكاشير مش هيقدروا يفتحوا. الأختام محفوظة.'), shop.status === 'suspended' && el('p', { class: 'state' }, SAY.suspended),
+    pin?.pin && pinBox(pin), el('div', { class: 'desk2' }, el('section', { class: 'people' }, q, msg, list, rest), el('aside', {}, el('ul', { class: 'lines' }, cashierLink()),
+    el('details', { class: 'fold', open: matchMedia('(min-width:900px)').matches }, el('summary', {}, 'إعدادات المحل'), el('div', { class: 'acts' }, act('كود الكاشير', () => staff()), act('سجل الأحداث', () => log()), act('تعديل الكارت', edit), act('اطبع كود المحل', paper),
+      shop.status !== 'suspended' && act(paused ? 'شغّل المحل' : 'وقّف المحل', async () => { if (!paused && !await ask({ title: 'توقّف المحل؟', text: 'الزباين والكاشير مش هيقدروا يفتحوا لحد ما تشغّله تاني. الأختام مش بتضيع.', yes: 'وقّف' })) return; const r = await api('pause', { shop: shop.id, on: !paused }); if (r.error) return toast(say(r.error)); swap(r.shop); board(); }), me.can_create && act('محل جديد', () => wizard(() => board())), me.admin && act('إدارة مطل', studio))))),
     el('div', { class: 'foot' }, el('bdi', {}, me.email), el('button', { class: 'txt', onclick: async () => { clearInterval(timer); await (await db()).auth.signOut({ scope: 'local' }).catch(() => {}); signIn(); } }, 'اخرج'))].filter(Boolean)); scrollTo(0, 0);
   fill(); board.fresh = () => { if (list.isConnected && !q.value) fill(); }; timer = setInterval(() => { if (!document.hidden) board.fresh(); }, 20000);
 }
 function add() {
   const name = el('input', { class: 'in', id: 'pn', maxlength: 30, autocomplete: 'off' }), msg = el('p', { class: 'msg', role: 'status' }), btn = el('button', { class: 'btn big deep' }, 'ضيف');
-  page(el('form', { class: 'one', novalidate: true, onsubmit: async e => { e.preventDefault(); if (name.value.trim().length < 2) { msg.textContent = say('bad_who'); return name.focus(); } btn.disabled = true; const r = await api('add', { shop: shop.id, name: name.value }); btn.disabled = false; if (r.error) { msg.textContent = say(r.error); return; } person(r.card, r.token); } },
-    el('h1', {}, 'زبون جديد'), field('اسم الزبون', name), btn, msg, back())); name.focus();
+  page(el('form', { class: 'one box', novalidate: true, onsubmit: async e => { e.preventDefault(); if (name.value.trim().length < 2) { msg.textContent = say('bad_who'); return name.focus(); } btn.disabled = true; const r = await api('add', { shop: shop.id, name: name.value }); btn.disabled = false; if (r.error) { msg.textContent = say(r.error); return; } person(r.card, r.token); } },
+    el('h1', {}, 'زبون جديد'), field('اسم الزبون', name), btn, msg)); name.focus();
 }
 // one customer: more, less, start over, and the link to send
 async function person(card, token) {
-  const n = el('p', { class: 'n', role: 'status' }), dots = el('div', { class: 'dots', 'aria-hidden': 'true' }), gift = el('p', { class: 'sub' }), code = card.code, links = el('ul', { class: 'lines' }), qr = el('div', { class: 'made-qr' });
+  const n = el('p', { class: 'n', role: 'status' }), dots = el('div', { class: 'big-dots' }), gift = el('p', { class: 'sub' }), code = card.code, links = el('ul', { class: 'lines' }), qr = el('div', { class: 'made-qr' });
   const go = async (what, b) => { [plus, less, again].forEach(x => x.disabled = true); const r = await api('set', { shop: shop.id, code, do: what }); if (r.error) toast(say(r.error)); else card = r.card; draw(); };
   const plus = el('button', { class: 'btn big deep', onclick: () => go('add') }, 'زوّد ختم'), less = el('button', { class: 'btn line', onclick: () => go('take') }, 'شيل ختم');
   const again = el('button', { class: 'btn line', onclick: async () => { const full = card.status === 'complete'; if (await ask(full ? { title: 'سلّمت الهدية؟', text: card.reward, yes: 'أيوه، ابدأ من الأول', no: 'لسه' } : { title: 'تبدأ من الأول؟', text: `هيرجع صفر، والـ ${card.stamps} اللي معاه هيتشالوا.`, yes: 'ابدأ من الأول' })) go('fresh'); } });
-  const draw = () => { const full = card.status === 'complete'; n.textContent = `${card.stamps} من ${card.goal}`; gift.textContent = (full ? 'الكارت كمل. الهدية: ' : 'الهدية: ') + card.reward; dots.replaceChildren(...Array.from({ length: card.goal }, (_, i) => el('i', { class: i < card.stamps ? 'on' : '' }))); plus.hidden = full; again.textContent = full ? 'سلّم الهدية وابدأ من الأول' : 'ابدأ من الأول'; again.className = full ? 'btn big deep' : 'btn line'; plus.disabled = false; less.disabled = !card.stamps; again.disabled = !card.stamps; };
-  draw(); page(el('section', { class: 'one' }, el('h1', {}, el('bdi', {}, card.name || 'زبون من غير اسم')), el('p', { class: 'who-is' }, 'كوده ', el('b', {}, code)), dots, n, gift, plus, el('div', { class: 'two' }, less, again), links, qr, back()));
+  const draw = () => { const full = card.status === 'complete'; n.textContent = `${card.stamps} من ${card.goal}`; gift.textContent = (full ? 'الكارت كمل. الهدية: ' : 'الهدية: ') + card.reward; dots.replaceChildren(stamps(shop, card)); plus.hidden = full; again.textContent = full ? 'سلّم الهدية وابدأ من الأول' : 'ابدأ من الأول'; again.className = full ? 'btn big deep' : 'btn line'; plus.disabled = false; less.disabled = !card.stamps; again.disabled = !card.stamps; };
+  draw(); page(el('div', { class: 'desk2 even' }, el('section', { class: 'one box' }, el('header', { class: 'head' }, el('h1', {}, el('bdi', {}, card.name || 'زبون من غير اسم')), el('p', { class: 'who-is' }, 'كوده ', el('b', {}, code))), dots, n, gift, plus, el('div', { class: 'two' }, less, again)), el('section', { class: 'box' }, links, qr, el('p', { class: 'sub' }, 'الزبون يمسح الصورة دي بموبايله، والكارت يفتح عنده.'))));
   if (!token) { const r = await api('person', { shop: shop.id, code }); if (r.error) return toast(say(r.error)); card = r.card; token = r.token; if (!links.isConnected) return; draw(); }
   const link = `${url('c')}#${token}`;
-  links.replaceChildren(el('li', {}, el('div', {}, el('b', {}, 'رابط الزبون'), el('br'), el('a', { href: link, target: '_blank' }, 'افتح كارت الزبون')), el('span', { class: 'shops', style: 'margin:0' }, copy(link, 'رابط الزبون اتنسخ.'), el('a', { class: 'btn line', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`كارتك في ${shop.name}، كودك ${code}:\n${link}`) }, 'واتساب'))), cashierLink());
+  links.replaceChildren(el('li', {}, el('div', {}, el('b', {}, 'رابط الزبون'), el('a', { href: link, target: '_blank' }, 'افتح كارت الزبون')), el('span', { class: 'shops', style: 'margin:0' }, copy(link, 'رابط الزبون اتنسخ.'), el('a', { class: 'btn line', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`كارتك في ${shop.name}، كودك ${code}:\n${link}`) }, 'واتساب'))), cashierLink());
   if (window.qrcode) qr.innerHTML = qrSvg(link);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) board.fresh?.(); });
@@ -118,7 +121,7 @@ function line(e) {
 }
 async function log(who = '') {
   const box = el('div', { class: 'log' }), more = el('button', { class: 'btn line', hidden: true }, 'أقدم'), msg = el('p', { class: 'msg', role: 'status' }, 'ثانية…'), pick = el('select', { class: 'in', id: 'lw', onchange: () => log(pick.value) }, el('option', { value: '' }, 'كل الناس')); let last = null, day = '', ul;
-  page(el('section', { style: 'display:grid;gap:1.1rem;max-width:640px' }, el('h1', {}, 'سجل الأحداث'), el('p', {}, 'مين عمل إيه وإمتى في ', el('bdi', {}, shop.name), '.'), el('div', { class: 'field' }, el('label', { for: 'lw' }, 'اعرض حركات'), pick), box, msg, more, el('div', {}, back())));
+  page(el('section', { class: 'box one-page' }, el('h1', {}, 'سجل الأحداث'), el('p', {}, 'مين عمل إيه وإمتى في ', el('bdi', {}, shop.name), '.'), el('div', { class: 'field' }, el('label', { for: 'lw' }, 'اعرض حركات'), pick), box, msg, more));
   const load = async () => {
     more.disabled = true; const r = await api('history', { shop: shop.id, before: last, who }); if (!box.isConnected) return; more.disabled = false; msg.textContent = r.error ? say(r.error) : ''; if (r.error) { more.hidden = false; more.textContent = 'جرّب تاني'; return; }
     more.textContent = 'أقدم'; if (last === null) { pick.append(...r.people.map(n => el('option', { value: n }, n))); pick.value = who; if (!r.events.length) msg.textContent = 'مفيش حركات لسه.'; }
@@ -128,8 +131,8 @@ async function log(who = '') {
   more.onclick = load; load();
 }
 const swap = s => { me.shops[me.shops.findIndex(x => x.id === s.id)] = shop = s; };
-const back = () => el('button', { class: 'btn quiet', type: 'button', onclick: () => board() }, 'رجوع');
-function page(...kids) { clearInterval(timer); root.replaceChildren(...kids); scrollTo(0, 0); }
+const back = () => el('button', { class: 'btn quiet', type: 'button', onclick: () => shop ? board() : load() }, 'رجوع');
+function page(...kids) { clearInterval(timer); root.replaceChildren(el('nav', { class: 'crumb' }, back()), ...kids); scrollTo(0, 0); }
 
 function edit() {
   const d = { name: shop.name, kind: shop.kind, color: shop.color, stamp: shop.stamp, logo: shop.logo, goal: shop.goal, reward: shop.reward, cooldown: shop.cooldown, max: shop.max }, note = el('p', { class: 'state', hidden: true }, 'الكروت اللي بدأت هتكمل بالشروط القديمة. الجديد للكروت الجديدة بس.');
@@ -137,23 +140,23 @@ function edit() {
   const sel = (id, label, items, now, set, hint) => field(label, el('select', { class: 'in', id, onchange: e => set(+e.target.value) }, items.map(([v, t]) => el('option', { value: v, selected: v === now }, t))), hint);
   const waits = [[0, 'من غير انتظار'], [30, 'نص ساعة'], [60, 'ساعة'], [120, 'ساعتين'], [240, '4 ساعات'], [720, '12 ساعة'], [1440, 'يوم كامل']];
   page(el('div', { class: 'make' }, el('form', { novalidate: true, onsubmit: async e => { e.preventDefault(); btn.disabled = true; msg.textContent = ''; const r = await api('save', { shop: shop.id, ...d }); btn.disabled = false; if (r.error) { msg.textContent = say(r.error); return; } swap(r.shop); board(); toast('اتحفظ.'); } }, el('h1', {}, 'تعديل الكارت'), f.name(), f.kind(), f.color(), f.stamp(), f.logo(), f.goal(), f.reward(), note,
-    sel('f-cool', 'أقل وقت بين ختم والتاني لنفس الكارت', waits, d.cooldown, v => d.cooldown = v), sel('f-max', 'أقصى أختام في المرة الواحدة', Array.from({ length: 12 }, (_, i) => [i + 1, stampsWord(i + 1)]), d.max, v => d.max = v, 'لو الزبون اشترى 3 قهوة، الكاشير يختار 3 قبل ما يختم.'), msg, el('div', { class: 'go' }, btn, back())), el('div', { class: 'see', 'aria-hidden': 'true' }, card)));
+    sel('f-cool', 'أقل وقت بين ختم والتاني لنفس الكارت', waits, d.cooldown, v => d.cooldown = v), sel('f-max', 'أقصى أختام في المرة الواحدة', Array.from({ length: 12 }, (_, i) => [i + 1, stampsWord(i + 1)]), d.max, v => d.max = v, 'لو الزبون اشترى 3 قهوة، الكاشير يختار 3 قبل ما يختم.'), msg, el('div', { class: 'go' }, btn)), el('div', { class: 'see', 'aria-hidden': 'true' }, card)));
 }
 function staff(fresh) {
   const set = async (f, act) => { const r = await api('staff', { shop: shop.id, staff: f.id, do: act }); if (r.error) return toast(say(r.error)); f.status = r.staff.status; staff(r.staff.pin ? r.staff : null); if (act === 'stop') toast('الكود وقف، وأي حد فاتح الصفحة خرج.'); };
-  page(el('section', { style: 'display:grid;gap:1.3rem;max-width:640px' }, el('h1', {}, 'كود الكاشير'), el('p', {}, 'كود واحد لكل اللي بيختموا في المحل، وكل واحد بيكتب اسمه لما يدخل. لو حد ساب الشغل أو الكود اتعرف، اعمل كود جديد والقديم يقف في ساعتها.'), fresh?.pin && pinBox(fresh),
+  page(el('section', { class: 'box one-page' }, el('h1', {}, 'كود الكاشير'), el('p', {}, 'كود واحد لكل اللي بيختموا في المحل، وكل واحد بيكتب اسمه لما يدخل. لو حد ساب الشغل أو الكود اتعرف، اعمل كود جديد والقديم يقف في ساعتها.'), fresh?.pin && pinBox(fresh),
     el('ul', { class: 'lines' }, shop.staff.map(f => el('li', {}, el('span', {}, f.status === 'stopped' ? 'الكود واقف، محدش يقدر يختم' : 'الكود شغال'), el('span', { class: 'shops', style: 'margin:0' }, el('button', { class: 'btn line', onclick: async () => { if (await ask({ title: 'تعمل كود جديد؟', text: 'الكود القديم هيقف، واللي فاتح الصفحة هيخرج منها.', yes: 'اعمل كود جديد' })) set(f, 'pin'); } }, 'كود جديد'), f.status === 'active' ? el('button', { class: 'btn line', onclick: async () => { if (await ask({ title: 'توقّف كود الكاشير؟', text: 'محدش هيقدر يختم لحد ما تشغّله تاني.', yes: 'وقّف' })) set(f, 'stop'); } }, 'وقّف') : el('button', { class: 'btn line', onclick: () => set(f, 'start') }, 'شغّل'))))),
-    el('ul', { class: 'lines' }, cashierLink()), el('div', {}, back())));
+    el('ul', { class: 'lines' }, cashierLink())));
 }
-const paper = () => page(el('section', { style: 'display:grid;gap:1.3rem;max-width:640px' }, el('h1', {}, 'اطبع الكود'), el('p', {}, 'الكود ده بيفتح كارت جديد بس. الختم بيطلع من صفحة الكاشير، فمحدش يقدر يختم لنفسه.'), prints(), links(), el('div', {}, back())));
+const paper = () => page(el('section', { class: 'box one-page' }, el('h1', {}, 'اطبع الكود'), el('p', {}, 'الكود ده بيفتح كارت جديد بس. الختم بيطلع من صفحة الكاشير، فمحدش يقدر يختم لنفسه.'), prints(), links()));
 
 // ===== the studio's own view =====
 async function studio() {
   const auth = await bearer(), r = await call('a/info', {}, auth); if (r.error) return toast(say(r.error));
   const get = async day => { const x = await fetch(API + '/api/a/copy', { method: 'POST', headers: { 'content-type': 'application/json', authorization: await bearer() }, body: JSON.stringify({ day }) }).catch(() => null); if (!x?.ok) return toast('النسخة ما نزلتش. جرّب تاني.'); const a = el('a', { href: URL.createObjectURL(await x.blob()), download: `card-${day}.json` }); a.click(); };
-  page(el('section', { style: 'display:grid;gap:1.6rem' }, el('h1', {}, 'إدارة مطل لويلتي كارد'),
+  page(el('section', { class: 'box one-page wide' }, el('h1', {}, 'إدارة مطل لويلتي كارد'),
     el('div', {}, el('h2', {}, 'أخطاء آخر 30 يوم'), r.errors.length ? el('ul', { class: 'lines' }, r.errors.map(x => el('li', {}, el('bdi', { dir: 'ltr' }, `${x.place}: ${x.code}`), el('small', {}, `${x.n} مرة، آخرها ${when(x.at)}`)))) : el('p', {}, 'مفيش أخطاء.')),
     el('div', {}, el('h2', {}, 'المحلات'), el('ul', { class: 'lines' }, r.shops.map(s => el('li', {}, el('span', {}, el('bdi', {}, s.name), ` (${s.cards} كارت)`), el('button', { class: 'btn line', onclick: async () => { const on = s.status !== 'suspended'; if (!await ask({ title: `${on ? 'توقف' : 'تشغّل'} ${s.name}؟`, yes: on ? 'وقّف' : 'شغّل' })) return; await call('a/suspend', { slug: s.slug, on }, await bearer()); studio(); } }, s.status === 'suspended' ? 'شغّل' : 'وقّف'))))),
-    el('div', {}, el('h2', {}, 'النسخ الاحتياطية'), el('p', {}, 'نسخة كل يوم، بتفضل 14 يوم.'), el('ul', { class: 'lines' }, r.copies.map(day => el('li', {}, el('bdi', {}, day), el('button', { class: 'btn line', onclick: () => get(day) }, 'نزّلها')))), el('div', { class: 'go' }, el('button', { class: 'btn', onclick: async () => { const x = await call('a/copy-now', {}, await bearer()); toast(x.day ? 'النسخة اتعملت.' : say(x.error)); studio(); } }, 'اعمل نسخة دلوقتي'))), el('div', {}, shop ? back() : el('button', { class: 'btn quiet', onclick: load }, 'رجوع'))));
+    el('div', {}, el('h2', {}, 'النسخ الاحتياطية'), el('p', {}, 'نسخة كل يوم، بتفضل 14 يوم.'), el('ul', { class: 'lines' }, r.copies.map(day => el('li', {}, el('bdi', {}, day), el('button', { class: 'btn line', onclick: () => get(day) }, 'نزّلها')))), el('div', { class: 'go' }, el('button', { class: 'btn', onclick: async () => { const x = await call('a/copy-now', {}, await bearer()); toast(x.day ? 'النسخة اتعملت.' : say(x.error)); studio(); } }, 'اعمل نسخة دلوقتي')))));
 }
 hasSession() ? load() : signIn();

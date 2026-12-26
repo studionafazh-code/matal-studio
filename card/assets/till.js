@@ -1,6 +1,6 @@
 // The cashier. One job: find the customer by code, name or camera, then press stamp. Every rule is checked again on the server.
 import { HOME } from './config.js';
-import { el, $, qrSvg, toast, call, live, store, digits, ask, NO_SHOP, slugOf, stampsWord, watchErrors } from './kit.js';
+import { el, $, qrSvg, toast, call, live, store, digits, ask, NO_SHOP, slugOf, stampsWord, watchErrors, personCard } from './kit.js';
 
 const SAY = {
   code_old: 'الكود خلص وقته، خلي الزبون يوريك الكود الجديد.', other_shop: 'ده كارت محل تاني. خلي الزبون يفتح كارت المحل ده.', too_many: 'محاولات كتير غلط. استنى 5 دقايق وجرّب تاني.',
@@ -96,7 +96,7 @@ export async function start(root) {
     async function look4(v, num) {
       const mine = ++asked, r = await send('find', { q: v }); if (my !== turn || mine !== asked || ended(r)) return;
       if (r.error) { msg.className = 'say bad'; msg.textContent = r.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : say(r.error); return found.replaceChildren(); }
-      found.replaceChildren(...r.list.map(c => el('li', {}, el('button', { type: 'button', onclick: () => pick(c.code) }, el('bdi', {}, c.name || 'من غير اسم'), el('span', { class: 'cd4' }, c.code), el('small', {}, c.status === 'complete' ? 'كمل، ليه هدية' : `${c.stamps} من ${c.goal}`)))));
+      found.replaceChildren(...r.list.map(c => personCard(shop, c, () => pick(c.code))));
       msg.className = 'say'; msg.textContent = r.list.length ? '' : !v ? 'لسه مفيش زباين. دوس "زبون جديد".' : num ? 'مفيش زبون بالكود ده.' : 'مفيش زبون بالاسم ده.';
     }
     async function pick(code) {
@@ -112,7 +112,7 @@ export async function start(root) {
       msg.className = 'say bad'; msg.textContent = say(r.error); if (code.length === 6) input.select(); busy = false;
     }
     const undoBar = last && Date.now() < last.until && el('div', { class: 'last' }, el('span', {}, `آخر ختم: ${last.card.stamps} من ${last.card.goal}`), el('button', { class: 'btn quiet', onclick: undo }, 'إلغاء الختم'));
-    root.replaceChildren(top(), net, el('div', { class: 'find' }, el('label', { for: 'q' }, 'كود الزبون أو اسمه'), el('div', { class: 'find-b' }, input, el('button', { class: 'btn', type: 'button', onclick: newOne }, 'زبون جديد'))), msg, found, ...undoBar ? [undoBar] : [], eye, cam);
+    root.replaceChildren(top(), net, el('div', { class: 'find' }, el('label', { for: 'q' }, 'كود الزبون أو اسمه'), el('div', { class: 'find-b' }, input, el('button', { class: 'btn', type: 'button', onclick: newOne }, 'زبون جديد'))), eye, cam, ...undoBar ? [undoBar] : [], msg, found);
     if (!text) look4('');
     if (matchMedia('(pointer:fine)').matches) input.focus();
     if (store.get('cam')) look();

@@ -110,3 +110,6 @@ export function qrSvg(text, dark = '#111') { // drawn from squares; "text" is on
 }
 export const slugOf = kind => (location.pathname.toLowerCase().match(new RegExp(`^/card/${kind}/([a-z0-9-]{3,32})/?$`)) || [])[1] || '';
 export const NO_SHOP = () => el('section', { class: 'gone' }, html(MARK, 'span'), el('h1', {}, 'الكارت مش متاح دلوقتي'), el('p', {}, 'اسأل المحل على الكارت، ولو رجع هتلاقي أختامك زي ما هي.'));
+// one customer in a list: a small card with their own stamps on it, in the shop's colour
+export const stamps = (shop, c) => { const d = html(Array.from({ length: c.goal }, (_, i) => `<i${i < c.stamps ? ' class="on"' : ''}>${shape(i === c.goal - 1 && i >= c.stamps ? 'gift' : shop.stamp)}</i>`).join(''), 'span', 'dots'); d.setAttribute('aria-hidden', 'true'); d.style.setProperty('--n', c.goal); return wear(d, shop.color); };
+export const personCard = (shop, c, open) => el('li', {}, el('button', { type: 'button', onclick: open, class: c.status === 'complete' ? 'full' : '' }, el('bdi', {}, c.name || 'من غير اسم'), el('span', { class: 'cd4' }, c.code), stamps(shop, c), el('small', {}, c.status === 'complete' ? 'كمل، ليه هدية' : `${c.stamps} من ${c.goal}`)));
