@@ -10,7 +10,7 @@ class Bad extends Error { constructor(code, status = 400) { super(code); this.co
 
 // what the database may say out loud. Anything else is logged and answered with "busy"
 const KNOWN = { session: 401, not_signed_in: 401, banned: 403, forbidden: 403, not_yours: 403, no_shop: 404, bad_request: 400, ticket_old: 409, complete: 409, cooldown: 409, too_much: 409, not_complete: 409, undo_late: 409, undo_gift: 409,
-  shops_full: 409, bad_name: 400, bad_reward: 400, bad_staff: 400, slug_taken: 409, staff_taken: 409, staff_full: 409, suspended: 403 };
+  shops_full: 409, bad_name: 400, bad_reward: 400, bad_who: 400, need_live: 409, slug_taken: 409, suspended: 403 };
 const SOFT = { no_shop: 404, no_card: 404, too_many: 429, bad_pin: 401, stopped: 403, code_old: 409, other_shop: 409 };
 
 async function rpc(env, fn, args = {}, auth) {
@@ -92,25 +92,27 @@ const design = b => ({ name: str(b.name, 80), kind: str(b.kind, 20), color: str(
 
 // each call: [who is asking, what to do]. b = body, h = sha256 of the secret in the header, x = everything else
 const ROUTES = {
-  'c/open': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_open', { p_ip: await visitor(req, env), p_slug: b.slug, p_hash: await sha(token) }); return r.error ? r : { token, ...r }; }],
+  'c/open': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_open', { p_ip: await visitor(req, env), p_slug: b.slug, p_hash: await sha(token), p_name: str(b.name, 60) }); return r.error ? r : { token, ...r }; }],
   'c/state': ['Card', (b, h, { env }) => rpc(env, 'card_state', { p_hash: h })],
   'c/code': ['Card', (b, h, { env }) => rpc(env, 'card_code', { p_hash: h })],
-  'c/name': ['Card', (b, h, { env }) => rpc(env, 'card_name', { p_hash: h, p_name: str(b.name, 40) })],
+  'c/name': ['Card', (b, h, { env }) => rpc(env, 'card_name', { p_hash: h, p_name: str(b.name, 60) })],
   's/shop': [null, (b, h, { env }) => SLUG.test(b.slug || '') ? rpc(env, 'card_shop', { p_slug: b.slug }) : { error: 'no_shop' }],
-  's/login': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_staff_login', { p_ip: await visitor(req, env), p_slug: b.slug, p_name: str(b.name, 40), p_pin: latin(b.pin), p_session: await sha(token) }); return r.error ? r : { token, ...r }; }],
+  's/login': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_staff_login', { p_ip: await visitor(req, env), p_slug: b.slug, p_pin: latin(b.pin), p_session: await sha(token) }); return r.error ? r : { token, ...r }; }],
   's/me': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_me', { p_session: h })],
   's/out': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_logout', { p_session: h })],
   's/scan': ['Staff', async (b, h, { env, ctx }) => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(b.code, 60).trim()), n = q ? null : latin(b.code); if (!q && n.length !== 6) return { error: 'code_old' }; const r = await rpc(env, 'card_scan', { p_session: h, p_qr_hash: q ? await sha(q[1]) : null, p_num: n }); tell(env, ctx, r._room && 'c:' + r._room, { kind: 'code' }); return r; }],
+  's/find': ['Staff', (b, h, { env }) => { const q = str(b.q, 60), n = latin(q); return rpc(env, 'card_find', { p_session: h, p_q: n && !/\p{L}/u.test(q) ? n : q }); }],
+  's/pick': ['Staff', (b, h, { env }) => rpc(env, 'card_pick', { p_session: h, p_code: str(b.code, 5) })],
+  's/new': ['Staff', async (b, h, { env }) => { const token = fresh(), r = await rpc(env, 'card_new', { p_session: h, p_hash: await sha(token), p_name: str(b.name, 60) }); return r.error ? r : { token, ...r }; }],
   's/stamp': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_stamp', { p_session: h, p_ticket: id(b.ticket), p_count: Number(b.count) | 0 }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'stamp', card: r.card }); return r; }],
   's/redeem': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_redeem', { p_session: h, p_ticket: id(b.ticket) }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'reward', card: r.card, reward: r.reward }); return r; }],
   's/undo': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_undo', { p_session: h, p_event: event(b.event) }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; }],
   'o/me': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_owner', {}, auth)],
   'o/board': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_board', { p_shop: id(b.shop) }, auth)],
   'o/slug': ['Bearer', async (b, h, { env, auth }) => ({ free: await rpc(env, 'card_slug_free', { p_slug: str(b.slug, 40) }, auth) })],
-  'o/create': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_create', { d: { ...design(b), slug: str(b.slug, 40), staff: str(b.staff, 40), tz: str(b.tz, 60) } }, auth)],
+  'o/create': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_create', { d: { ...design(b), slug: str(b.slug, 40), tz: str(b.tz, 60) } }, auth)],
   'o/save': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_save', { p_shop: id(b.shop), d: design(b) }, auth)],
   'o/pause': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_pause', { p_shop: id(b.shop), p_on: b.on === true }, auth)],
-  'o/staff-add': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_staff_add', { p_shop: id(b.shop), p_name: str(b.name, 40) }, auth)],
   'o/staff': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_staff_set', { p_shop: id(b.shop), p_staff: id(b.staff), p_do: str(b.do, 5) }, x.auth); tell(x.env, x.ctx, r._out && 's:' + r._out, { kind: 'out' }); return r; }],
   'o/undo': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_owner_undo', { p_shop: id(b.shop), p_event: event(b.event) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; }],
   'a/info': ['Bearer', async (b, h, { env, auth }) => ({ ...await rpc(env, 'card_admin', {}, auth), copies: (await env.BACKUPS.list({ prefix: 'card:' })).keys.map(k => k.name.slice(5)).reverse() })],

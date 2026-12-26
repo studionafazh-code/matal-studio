@@ -1,4 +1,4 @@
-// Creates a sign-in code for the loyalty card and emails it. Reachable only through the card's server (x-gate). Same senders as the menu's.
+// Creates a sign-in code for the loyalty card and emails it. Reachable only through the card's server (x-gate). Its own form, apart from the menu's.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import nodemailer from "npm:nodemailer@6.9.16";
 
@@ -18,7 +18,7 @@ const RESEND = Deno.env.get("RESEND_API_KEY")?.trim(), FROM = Deno.env.get("MAIL
 const subject = (c: string) => `${c} كود الدخول لمطل لويلتي كارد`, text = (c: string) => `كود الدخول: ${c}\nصالح لمدة ساعة.`;
 async function byResend(to: string, c: string) { const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { authorization: `Bearer ${RESEND}`, "content-type": "application/json" }, body: JSON.stringify({ from: FROM, to: [to], subject: subject(c), text: text(c), html: html(c) }), signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(`resend ${r.status}`); }
 async function byGmail(sender: string, to: string, c: string) { await nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: sender, pass: PASS }, connectionTimeout: 10000 }).sendMail({ from: `"مطل لويلتي كارد" <${sender}>`, to, subject: subject(c), text: text(c), html: html(c) }); }
-const FORM = "263555944455064"; // the studio's form, which the menu uses today
+const FORM = "263594154901056"; // the card's own form, a copy of the menu's, so the mail carries the card's name
 async function byForm(to: string, c: string) {
   const body = new FormData(); body.set("formID", FORM); body.set("q2_q2_email0", to); body.set("q4_code", c);
   const r = await fetch(`https://submit.jotform.com/submit/${FORM}`, { method: "POST", body, signal: AbortSignal.timeout(15000) }), page = await r.text(); if (!r.ok || !/thank you|received/i.test(page)) throw new Error(`form mailer ${r.status}`);

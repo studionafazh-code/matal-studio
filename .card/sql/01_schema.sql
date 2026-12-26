@@ -4,7 +4,7 @@ revoke all on schema card_private from public;
 
 create table card_private.config (key text primary key, value text not null);
 insert into card_private.config values
- ('max_shops','3'),('code_seconds','60'),('code_grace','60'),('ticket_seconds','180'),('undo_minutes','5'),('staff_hours','12'),('max_staff','12'),('mail_per_day','10'),('mail_all_day','300');
+ ('max_shops','3'),('code_seconds','60'),('code_grace','60'),('ticket_seconds','180'),('undo_minutes','5'),('staff_hours','12'),('mail_per_day','10'),('mail_all_day','300');
 create table card_private.admins (email text primary key);
 
 create table public.card_shops (
@@ -44,7 +44,8 @@ create table public.cards (
  shop_id uuid not null references public.card_shops(id) on delete cascade,
  program_id uuid not null references public.card_programs(id),
  recovery_hash text unique, -- sha256 of the customer's private link. Moves to the next card after the gift
- name text not null default '' check (length(name) <= 20),
+ code text not null check (code ~ '^[0-9]{4,5}$'), -- the customer's own number in this shop. It finds the card, it never gives the gift
+ name text not null default '' check (length(name) <= 30),
  stamps int not null default 0 check (stamps between 0 and 12),
  status text not null default 'active' check (status in ('active','complete','redeemed')),
  round int not null default 1, last_stamp_at timestamptz,
@@ -52,6 +53,7 @@ create table public.cards (
  check ((status = 'redeemed') = (recovery_hash is null)));
 create index on public.cards(shop_id, status);
 create index on public.cards(program_id);
+create unique index cards_code on public.cards(shop_id, code) where status <> 'redeemed';
 
 create table public.card_events (
  id bigint generated always as identity primary key,
@@ -60,6 +62,7 @@ create table public.card_events (
  staff_id uuid references public.card_staff(id), -- empty when the owner did it
  kind text not null check (kind in ('stamp','undo','reward')),
  count int not null default 1, ref bigint references public.card_events(id),
+ via text not null default 'live' check (via in ('live','code')), -- live: from the customer's phone. code: the cashier looked the card up
  prev_stamp_at timestamptz, at timestamptz not null default now(), undone_at timestamptz);
 create index on public.card_events(shop_id, at desc);
 create index on public.card_events(card_id);
@@ -70,7 +73,7 @@ create table public.card_codes (
  id uuid primary key default gen_random_uuid(),
  shop_id uuid not null references public.card_shops(id) on delete cascade,
  card_id uuid not null references public.cards(id) on delete cascade,
- qr_hash text not null unique, num text not null,
+ qr_hash text not null unique, num text not null, live boolean not null default true, -- false: opened by the cashier from the list, so it can stamp but not hand over the gift
  created_at timestamptz not null default now(), expires_at timestamptz not null,
  used_at timestamptz, used_by uuid references public.card_staff(id) on delete cascade, spent_at timestamptz, result jsonb);
 create unique index card_codes_num on public.card_codes(shop_id, num) where used_at is null;
