@@ -210,9 +210,10 @@
     .matal-prd-body { display: flex; flex-direction: column; flex: 1; gap: 14px; padding: 24px; }
     @media (min-width: 768px) {
       .matal-prd-grid.is-many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .matal-prd-grid.is-single .matal-prd-card { flex-direction: row; align-items: stretch; }
-      .matal-prd-grid.is-single .matal-prd-media { width: 50%; aspect-ratio: auto; min-height: 360px; }
-      .matal-prd-grid.is-single .matal-prd-body { width: 50%; padding: 36px; justify-content: center; }
+      .matal-prd-grid.is-many .matal-prd-card:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+      .matal-prd-card:first-child:nth-last-child(odd) { flex-direction: row; align-items: stretch; }
+      .matal-prd-card:first-child:nth-last-child(odd) .matal-prd-media { width: 50%; aspect-ratio: auto; min-height: 360px; }
+      .matal-prd-card:first-child:nth-last-child(odd) .matal-prd-body { width: 50%; padding: 36px; justify-content: center; }
     }
 
     /* 7) Respect reduced-motion preferences */
@@ -561,7 +562,7 @@
       <div class="text-center mb-12 scroll-zoom">
         <h2 class="text-3xl sm:text-5xl font-bold tracking-tight">منتجاتنا</h2>
         <div class="w-14 h-1 rounded-full bg-gradient-to-l from-transparent via-matal-gold to-transparent mx-auto mt-3 mb-4"></div>
-        <p id="products-sub" class="text-white/70 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">أدوات جاهزة من مطل، تدخل عليها وتبدأ تستخدمها على طول</p>
+        <p id="products-sub" class="text-white/70 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">أدوات من مطل تسهّل شغلك وتقرّبك من زبونك</p>
         <button type="button" id="btn-add-product" class="hidden admin-only mt-5 px-5 py-2.5 rounded-full bg-matal-gold text-matal-navy text-sm font-semibold hover:bg-matal-goldHover transition shadow-md">
           <i class="fa-solid fa-plus ml-1"></i> إضافة منتج جديد
         </button>
@@ -669,6 +670,7 @@
               <option value="هوية بصرية">لوجو وهوية بصرية</option>
               <option value="إدارة سوشيال ميديا">إدارة حسابات السوشيال ميديا</option>
               <option value="المنيو الرقمي">المنيو الرقمي (مطل منيو)</option>
+              <option value="ستاند تقييمات جوجل">ستاند تقييمات جوجل</option>
               <option value="منتج آخر">منتج تاني من منتجاتنا</option>
             </select>
           </div>
@@ -1004,9 +1006,18 @@
     let productsData = {};
     let productsLoaded = false;   // وصل رد من قاعدة البيانات (أو فشلت القراءة)
     let productsReadable = false; // قاعدة البيانات سمحت بقراءة المنتجات فعلًا
+    let productsV2 = false;       // المنتجات الجديدة اتضافت لقاعدة البيانات
     let productsSeeded = false;   // المنتجات اتحفظت قبل كده في قاعدة البيانات
 
     const mockVisuals = {
+      reviewstand: `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="400" fill="#B7C6B8"/><circle cx="250" cy="190" r="170" fill="#C6D2C6"/><rect y="318" width="640" height="82" fill="#9B6B47"/><rect y="318" width="640" height="7" fill="#B07E57"/><ellipse cx="248" cy="350" rx="150" ry="12" fill="#5E3F29" opacity=".45"/><path d="M128 326h240l16 24H112z" fill="#141A24"/><rect x="138" y="48" width="220" height="284" rx="18" fill="#1F2633"/><g transform="translate(222 64) scale(0.42)"><path d="M5 95 L32 22 L60 95 Z" fill="#415950"/><path d="M52 95 L86 14 L115 95 Z" fill="#415950"/><circle cx="60" cy="18" r="9" fill="#CCA97D"/><path d="M5 10 V95 H20 V42 L60 80 L100 42 V95 H115 V10 L60 62 L5 10 Z" fill="#F3F0EA"/></g><polygon points="180.0,121.0 184.0,130.5 194.3,131.4 186.4,138.1 188.8,148.1 180.0,142.8 171.2,148.1 173.6,138.1 165.7,131.4 176.0,130.5" fill="#CCA97D"/><polygon points="214.0,121.0 218.0,130.5 228.3,131.4 220.4,138.1 222.8,148.1 214.0,142.8 205.2,148.1 207.6,138.1 199.7,131.4 210.0,130.5" fill="#CCA97D"/><polygon points="248.0,121.0 252.0,130.5 262.3,131.4 254.4,138.1 256.8,148.1 248.0,142.8 239.2,148.1 241.6,138.1 233.7,131.4 244.0,130.5" fill="#CCA97D"/><polygon points="282.0,121.0 286.0,130.5 296.3,131.4 288.4,138.1 290.8,148.1 282.0,142.8 273.2,148.1 275.6,138.1 267.7,131.4 278.0,130.5" fill="#CCA97D"/><polygon points="316.0,121.0 320.0,130.5 330.3,131.4 322.4,138.1 324.8,148.1 316.0,142.8 307.2,148.1 309.6,138.1 301.7,131.4 312.0,130.5" fill="#CCA97D"/><rect x="185" y="168" width="126" height="126" rx="12" fill="#FAF8F5"/><g transform="translate(195.5 178.5) scale(5)" shape-rendering="crispEdges"><rect x="0" y="0" width="7" height="7" fill="#1F2633"/><rect x="1" y="1" width="5" height="5" fill="#FAF8F5"/><rect x="2" y="2" width="3" height="3" fill="#1F2633"/><rect x="14" y="0" width="7" height="7" fill="#1F2633"/><rect x="15" y="1" width="5" height="5" fill="#FAF8F5"/><rect x="16" y="2" width="3" height="3" fill="#1F2633"/><rect x="0" y="14" width="7" height="7" fill="#1F2633"/><rect x="1" y="15" width="5" height="5" fill="#FAF8F5"/><rect x="2" y="16" width="3" height="3" fill="#1F2633"/><path d="M8 0h2v1h-2zM11 0h1v1h-1zM8 1h2v1h-2zM11 1h2v1h-2zM8 2h3v1h-3zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h2v1h-2zM8 5h2v1h-2zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h2v1h-2zM8 7h1v1h-1zM10 7h2v1h-2zM0 8h2v1h-2zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h2v1h-2zM14 8h3v1h-3zM0 9h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM14 9h2v1h-2zM17 9h4v1h-4zM0 10h1v1h-1zM2 10h3v1h-3zM6 10h2v1h-2zM12 10h3v1h-3zM17 10h4v1h-4zM0 11h1v1h-1zM2 11h4v1h-4zM12 11h1v1h-1zM17 11h3v1h-3zM0 12h11v1h-11zM13 12h5v1h-5zM20 12h1v1h-1zM8 13h5v1h-5zM14 13h2v1h-2zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h3v1h-3zM18 14h2v1h-2zM13 15h1v1h-1zM15 15h5v1h-5zM9 16h1v1h-1zM13 16h5v1h-5zM8 17h1v1h-1zM11 17h1v1h-1zM16 17h2v1h-2zM19 17h1v1h-1zM9 18h2v1h-2zM13 18h3v1h-3zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h2v1h-2zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h3v1h-3zM12 20h3v1h-3zM16 20h2v1h-2zM20 20h1v1h-1z" fill="#1F2633"/></g><rect x="208" y="308" width="80" height="6" rx="3" fill="#CCA97D"/><g transform="translate(384 196) rotate(0) scale(1)" fill="none" stroke="#415950" stroke-width="5" stroke-linecap="round"><path d="M0 -9a13 13 0 0 1 0 18"/><path d="M11 -18a26 26 0 0 1 0 36"/><path d="M22 -27a39 39 0 0 1 0 54"/></g><g transform="translate(440 74) rotate(9)"><rect width="156" height="300" rx="26" fill="#141A24"/><rect x="8" y="8" width="140" height="284" rx="19" fill="#FAF8F5"/><circle cx="78" cy="82" r="30" fill="#415950"/><path d="M64 83l10 10 19-21" fill="none" stroke="#FAF8F5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><polygon points="34.0,132.0 36.6,138.4 43.5,138.9 38.3,143.4 39.9,150.1 34.0,146.5 28.1,150.1 29.7,143.4 24.5,138.9 31.4,138.4" fill="#C98F45"/><polygon points="56.0,132.0 58.6,138.4 65.5,138.9 60.3,143.4 61.9,150.1 56.0,146.5 50.1,150.1 51.7,143.4 46.5,138.9 53.4,138.4" fill="#C98F45"/><polygon points="78.0,132.0 80.6,138.4 87.5,138.9 82.3,143.4 83.9,150.1 78.0,146.5 72.1,150.1 73.7,143.4 68.5,138.9 75.4,138.4" fill="#C98F45"/><polygon points="100.0,132.0 102.6,138.4 109.5,138.9 104.3,143.4 105.9,150.1 100.0,146.5 94.1,150.1 95.7,143.4 90.5,138.9 97.4,138.4" fill="#C98F45"/><polygon points="122.0,132.0 124.6,138.4 131.5,138.9 126.3,143.4 127.9,150.1 122.0,146.5 116.1,150.1 117.7,143.4 112.5,138.9 119.4,138.4" fill="#C98F45"/><rect x="24" y="168" width="108" height="8" rx="4" fill="#D5D0C6"/><rect x="24" y="184" width="84" height="8" rx="4" fill="#D5D0C6"/><rect x="24" y="236" width="108" height="30" rx="15" fill="#1F2633"/><rect x="54" y="248" width="48" height="6" rx="3" fill="#CCA97D"/></g></svg>`,
+
+      eventstand: `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="400" fill="#3C5247"/><path d="M0 0h640v52Q560 112 480 52Q400 112 320 52Q240 112 160 52Q80 112 0 52z" fill="#415950" stroke="#5C7568" stroke-width="2"/><circle cx="80" cy="96" r="6" fill="#CCA97D"/><circle cx="80" cy="96" r="13" fill="#CCA97D" opacity=".22"/><circle cx="160" cy="66" r="6" fill="#CCA97D"/><circle cx="160" cy="66" r="13" fill="#CCA97D" opacity=".22"/><circle cx="240" cy="96" r="6" fill="#CCA97D"/><circle cx="240" cy="96" r="13" fill="#CCA97D" opacity=".22"/><circle cx="320" cy="66" r="6" fill="#CCA97D"/><circle cx="320" cy="66" r="13" fill="#CCA97D" opacity=".22"/><circle cx="400" cy="96" r="6" fill="#CCA97D"/><circle cx="400" cy="96" r="13" fill="#CCA97D" opacity=".22"/><circle cx="480" cy="66" r="6" fill="#CCA97D"/><circle cx="480" cy="66" r="13" fill="#CCA97D" opacity=".22"/><circle cx="560" cy="96" r="6" fill="#CCA97D"/><circle cx="560" cy="96" r="13" fill="#CCA97D" opacity=".22"/><rect y="336" width="640" height="64" fill="#2B3C34"/><g transform="rotate(-6 190 230)"><rect x="82" y="196" width="216" height="140" rx="12" fill="#D9C6A8"/><rect x="100" y="128" width="180" height="170" rx="10" fill="#FAF8F5"/><rect x="110" y="138" width="160" height="150" rx="6" fill="none" stroke="#CCA97D" stroke-width="2"/><circle cx="181" cy="172" r="13" fill="none" stroke="#B99466" stroke-width="4"/><circle cx="199" cy="172" r="13" fill="none" stroke="#B99466" stroke-width="4"/><rect x="142" y="198" width="96" height="7" rx="3.5" fill="#1F2633"/><rect x="156" y="213" width="68" height="6" rx="3" fill="#C9C3B8"/><path d="M82 208l108 76 108-76v116a12 12 0 0 1-12 12H94a12 12 0 0 1-12-12z" fill="#ECE5DB"/><path d="M82 326l84-59M298 326l-84-59" stroke="#D9C6A8" stroke-width="3"/><circle cx="190" cy="284" r="17" fill="#415950"/><path d="M182 284l6 6 11-12" fill="none" stroke="#FAF8F5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g><ellipse cx="462" cy="356" rx="118" ry="10" fill="#1B2822" opacity=".6"/><path d="M372 340h180l12 18H360z" fill="#B99466"/><path d="M382 344V188a80 80 0 0 1 160 0v156z" fill="#F3F0EA"/><path d="M392 334V188a70 70 0 0 1 140 0v146z" fill="none" stroke="#CCA97D" stroke-width="2"/><g transform="translate(462 206) rotate(-90) scale(1.05)" fill="none" stroke="#415950" stroke-width="5" stroke-linecap="round"><path d="M0 -9a13 13 0 0 1 0 18"/><path d="M11 -18a26 26 0 0 1 0 36"/><path d="M22 -27a39 39 0 0 1 0 54"/></g><circle cx="462" cy="220" r="5" fill="#415950"/><rect x="418" y="246" width="88" height="8" rx="4" fill="#1F2633"/><circle cx="420" cy="274" r="5" fill="#CCA97D"/><rect x="433" y="271" width="72" height="6" rx="3" fill="#BDB6A9"/><circle cx="420" cy="293" r="5" fill="#CCA97D"/><rect x="433" y="290" width="56" height="6" rx="3" fill="#BDB6A9"/><circle cx="420" cy="312" r="5" fill="#CCA97D"/><rect x="433" y="309" width="66" height="6" rx="3" fill="#BDB6A9"/></svg>`,
+
+      loyalty: `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="400" fill="#E2D3BC"/><path d="M-20 400L170 150 360 400z" fill="#D3BF9F"/><path d="M280 400L490 110 700 400z" fill="#CBB48F"/><circle cx="330" cy="92" r="40" fill="#CCA97D"/><g transform="rotate(7 330 210)"><rect x="158" y="96" width="352" height="214" rx="22" fill="#415950"/></g><g transform="translate(140 98) rotate(-5 176 107)"><rect x="4" y="10" width="352" height="214" rx="22" fill="#7A6547" opacity=".35"/><rect width="352" height="214" rx="22" fill="#1F2633"/><g transform="translate(26 24) scale(0.4)"><path d="M5 95 L32 22 L60 95 Z" fill="#415950"/><path d="M52 95 L86 14 L115 95 Z" fill="#415950"/><circle cx="60" cy="18" r="9" fill="#CCA97D"/><path d="M5 10 V95 H20 V42 L60 80 L100 42 V95 H115 V10 L60 62 L5 10 Z" fill="#F3F0EA"/></g><rect x="214" y="34" width="110" height="9" rx="4.5" fill="#CCA97D"/><rect x="250" y="52" width="74" height="6" rx="3" fill="#6B7484"/><circle cx="52" cy="112" r="23" fill="#CCA97D"/><path d="M42 113l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="114" cy="112" r="23" fill="#CCA97D"/><path d="M104 113l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="176" cy="112" r="23" fill="#CCA97D"/><path d="M166 113l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="238" cy="112" r="23" fill="#CCA97D"/><path d="M228 113l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="300" cy="112" r="23" fill="#CCA97D"/><path d="M290 113l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="52" cy="174" r="23" fill="#CCA97D"/><path d="M42 175l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="114" cy="174" r="23" fill="#CCA97D"/><path d="M104 175l7 7 13-15" fill="none" stroke="#1F2633" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="176" cy="174" r="22" fill="none" stroke="#6B7484" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="238" cy="174" r="22" fill="none" stroke="#6B7484" stroke-width="2.5" stroke-dasharray="6 5"/><circle cx="300" cy="174" r="23" fill="#415950"/><g fill="none" stroke="#F3F0EA" stroke-width="3" stroke-linejoin="round"><path d="M290 172h20v13h-20zM288 167h24v5h-24zM300 167v18M300 167c-10-1-9-10-3-8 3 1 3 8 3 8s0-7 3-8c6-2 7 7-3 8"/></g></g></svg>`,
+
+      suggest: `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><rect width="640" height="400" fill="#283040"/><circle cx="430" cy="236" r="190" fill="#1F2633"/><ellipse cx="440" cy="262" rx="150" ry="146" fill="#141A24" opacity=".5"/><circle cx="440" cy="246" r="142" fill="#F3F0EA"/><circle cx="440" cy="246" r="104" fill="#E4DED2"/><path d="M352 262a88 72 0 0 1 176-14c4 44-34 76-84 78-50 0-90-24-92-64z" fill="#E7B65E"/><ellipse cx="378" cy="250" rx="9" ry="3.5" transform="rotate(20 378 250)" fill="#F6DDA5"/><ellipse cx="396" cy="292" rx="9" ry="3.5" transform="rotate(-30 396 292)" fill="#F6DDA5"/><ellipse cx="424" cy="306" rx="9" ry="3.5" transform="rotate(10 424 306)" fill="#F6DDA5"/><ellipse cx="492" cy="292" rx="9" ry="3.5" transform="rotate(40 492 292)" fill="#F6DDA5"/><ellipse cx="508" cy="254" rx="9" ry="3.5" transform="rotate(-20 508 254)" fill="#F6DDA5"/><ellipse cx="470" cy="304" rx="9" ry="3.5" transform="rotate(-15 470 304)" fill="#F6DDA5"/><ellipse cx="384" cy="276" rx="9" ry="3.5" transform="rotate(60 384 276)" fill="#F6DDA5"/><path d="M398 236c8-34 58-44 86-20 24 20 14 58-18 62-34 6-76-6-68-42z" fill="#9B5A2E"/><path d="M414 232c10-18 38-22 54-10" fill="none" stroke="#C98048" stroke-width="7" stroke-linecap="round"/><circle cx="376" cy="222" r="13" fill="#C4513A"/><circle cx="502" cy="222" r="11" fill="#C4513A"/><path d="M396 206c-4-18 8-28 22-26 0 16-6 26-22 26z" fill="#6F9A63"/><path d="M484 196c4-16 18-20 30-14-4 14-14 20-30 14z" fill="#6F9A63"/><g transform="translate(98 52) rotate(-6)"><rect width="156" height="300" rx="26" fill="#141A24"/><rect x="8" y="8" width="140" height="284" rx="19" fill="#FAF8F5"/><rect x="34" y="28" width="102" height="44" rx="14" fill="#415950"/><rect x="48" y="41" width="74" height="6" rx="3" fill="#F3F0EA"/><rect x="72" y="54" width="50" height="6" rx="3" fill="#F3F0EA" opacity=".6"/><rect x="22" y="96" width="112" height="6" rx="3" fill="#D5D0C6"/><rect x="62" y="96" width="72" height="6" rx="3" fill="#CCA97D"/><circle cx="62" cy="99" r="9" fill="#CCA97D"/><rect x="18" y="122" width="120" height="50" rx="13" fill="#1F2633"/><circle cx="114" cy="147" r="19" fill="#E4DED2"/><circle cx="114" cy="147" r="13" fill="#E7B65E"/><circle cx="110" cy="144" r="4" fill="#9B5A2E"/><circle cx="119" cy="151" r="3" fill="#9B5A2E"/><rect x="32" y="138" width="52" height="7" rx="3.5" fill="#F3F0EA"/><rect x="50" y="151" width="34" height="6" rx="3" fill="#CCA97D"/><rect x="18" y="180" width="120" height="50" rx="13" fill="#ECE5DB"/><circle cx="114" cy="205" r="19" fill="#E4DED2"/><circle cx="114" cy="205" r="13" fill="#6F9A63"/><circle cx="110" cy="202" r="4" fill="#C4513A"/><circle cx="119" cy="209" r="3" fill="#C4513A"/><rect x="40" y="196" width="44" height="7" rx="3.5" fill="#1F2633"/><rect x="55" y="209" width="29" height="6" rx="3" fill="#CCA97D"/><rect x="18" y="236" width="120" height="50" rx="13" fill="#ECE5DB"/><circle cx="114" cy="261" r="19" fill="#E4DED2"/><circle cx="114" cy="261" r="13" fill="#C98048"/><circle cx="110" cy="258" r="4" fill="#F6DDA5"/><circle cx="119" cy="265" r="3" fill="#F6DDA5"/><rect x="34" y="252" width="50" height="7" rx="3.5" fill="#1F2633"/><rect x="52" y="265" width="32" height="6" rx="3" fill="#CCA97D"/></g><path d="M300 56Q300 82 326 82Q300 82 300 108Q300 82 274 82Q300 82 300 56z" fill="#CCA97D"/><path d="M338 110Q338 122 350 122Q338 122 338 134Q338 122 326 122Q338 122 338 110z" fill="#F3F0EA"/><path d="M566 60Q566 76 582 76Q566 76 566 92Q566 76 550 76Q566 76 566 60z" fill="#CCA97D"/></svg>`,
+
       matalmenu: `<svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" class="w-full h-full block" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="mmSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1537"/><stop offset=".62" stop-color="#2F62DB"/><stop offset="1" stop-color="#E8C3A4"/></linearGradient></defs><rect width="640" height="400" fill="url(#mmSky)"/><g fill="#fff" opacity=".75"><circle cx="523" cy="41" r="1.8"/><circle cx="165" cy="142" r="1.8"/><circle cx="29" cy="120" r="1"/><circle cx="14" cy="46" r="1"/><circle cx="154" cy="129" r="1.8"/><circle cx="133" cy="150" r="1"/><circle cx="343" cy="182" r="1.8"/><circle cx="553" cy="150" r="1.3"/><circle cx="118" cy="151" r="1"/><circle cx="264" cy="56" r="1.3"/><circle cx="53" cy="33" r="1.8"/><circle cx="473" cy="151" r="1"/><circle cx="74" cy="121" r="1.3"/><circle cx="527" cy="163" r="1.8"/><circle cx="214" cy="185" r="1.3"/><circle cx="473" cy="138" r="1.8"/><circle cx="499" cy="137" r="1"/><circle cx="545" cy="74" r="1.8"/><circle cx="217" cy="122" r="1"/><circle cx="436" cy="39" r="1.3"/><circle cx="462" cy="88" r="1"/><circle cx="256" cy="117" r="1"/><circle cx="227" cy="179" r="1.3"/><circle cx="135" cy="47" r="1.8"/><circle cx="384" cy="44" r="1.3"/><circle cx="150" cy="127" r="1"/><circle cx="106" cy="109" r="1.3"/><circle cx="176" cy="178" r="1"/><circle cx="175" cy="188" r="1.3"/><circle cx="537" cy="111" r="1.3"/><circle cx="441" cy="58" r="1.3"/><circle cx="336" cy="31" r="1.8"/><circle cx="384" cy="12" r="1.3"/><circle cx="577" cy="125" r="1.3"/></g><circle cx="318" cy="318" r="46" fill="#FF7A1A"/><path d="M-20 400L130 226L290 400z" fill="#2A5FE0"/><path d="M130 226L290 400H160z" fill="#1C48BE"/><path d="M330 400L500 210L680 400z" fill="#2A5FE0"/><path d="M500 210L680 400H530z" fill="#1C48BE"/><path d="M0 400V362H50V346H104V368H170V352H226V372H300V356H352V370H430V350H500V366H560V344H612V360H640V400z" fill="#070D26"/><g transform="rotate(-5 218 190)"><rect x="136" y="104" width="164" height="190" rx="18" fill="#fff"/><g transform="translate(155 122) scale(6)" shape-rendering="crispEdges"><rect x="0" y="0" width="7" height="7" fill="#1846C9"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#1846C9"/><rect x="14" y="0" width="7" height="7" fill="#1846C9"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#1846C9"/><rect x="0" y="14" width="7" height="7" fill="#1846C9"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#1846C9"/><path d="M8 0h1v1h-1zM9 0h1v1h-1zM11 0h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM12 1h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM8 3h1v1h-1zM12 3h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM12 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM4 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM0 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM12 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM17 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM20 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM12 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM0 12h1v1h-1zM1 12h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM20 12h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM13 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM17 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM9 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM8 17h1v1h-1zM11 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM18 18h1v1h-1zM9 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM17 19h1v1h-1zM20 19h1v1h-1zM8 20h1v1h-1zM9 20h1v1h-1zM10 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM20 20h1v1h-1z" fill="#0B1537"/></g><rect x="183" y="266" width="70" height="8" rx="4" fill="#FF7A1A"/></g><g transform="rotate(4 410 200)"><rect x="332" y="60" width="156" height="280" rx="24" fill="#0B1537"/><rect x="340" y="68" width="140" height="264" rx="17" fill="#FAF8F5"/><path d="M340 134V85a17 17 0 0 1 17-17h106a17 17 0 0 1 17 17v49z" fill="#1846C9"/><path d="M392 118V88l18 16 18-16v30h-7v-15l-11 10-11-10v15z" fill="#fff"/><circle cx="410" cy="86" r="4.5" fill="#FF7A1A"/><rect x="352" y="146" width="26" height="26" rx="6" fill="#C6945A"/><rect x="386" y="150" width="48" height="6" rx="3" fill="#1F2633"/><rect x="386" y="161" width="32" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="153" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="184" width="26" height="26" rx="6" fill="#98B396"/><rect x="386" y="188" width="40" height="6" rx="3" fill="#1F2633"/><rect x="386" y="199" width="24" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="191" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="222" width="26" height="26" rx="6" fill="#CCA97D"/><rect x="386" y="226" width="52" height="6" rx="3" fill="#1F2633"/><rect x="386" y="237" width="36" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="229" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="260" width="26" height="26" rx="6" fill="#C6945A"/><rect x="386" y="264" width="44" height="6" rx="3" fill="#1F2633"/><rect x="386" y="275" width="28" height="4" rx="2" fill="#1F2633" opacity=".3"/><rect x="446" y="267" width="22" height="11" rx="5.5" fill="#FF7A1A"/><rect x="352" y="302" width="116" height="18" rx="9" fill="#0B1537"/></g></svg>`,
 
       web: `<div class="w-full h-full bg-gradient-to-br from-[#EAE6DE] to-[#B7C6B8] p-4 flex items-center justify-center relative overflow-hidden select-none">
@@ -1180,6 +1191,66 @@
         link: "https://www.easymenu.work.gd/",
         image: "mock:matalmenu",
         status: "live"
+      },
+      prd_review_stand: {
+        title: "ستاند تقييمات جوجل",
+        desc: "ستاند تحطه قدام زبونك، يلمسه بموبايله فتفتح له صفحة تقييمك على جوجل على طول.",
+        bullets: ["يشتغل بلمسة NFC أو بمسح كود QR", "التقييم يتكتب والزبون لسه عندك", "تصميم بلوجو وألوان مشروعك"],
+        price: "",
+        button: "اطلب الستاند",
+        titleEn: "Google Reviews Stand",
+        descEn: "Place it where customers can reach it. They tap it with their phone and your Google review page opens right away.",
+        bulletsEn: ["Works with an NFC tap or a QR scan", "Customers review you while they are still there", "Designed with your logo and colors"],
+        priceEn: "",
+        buttonEn: "Order the stand",
+        link: "https://matal-studio.work.gd/#contact",
+        image: "mock:reviewstand",
+        status: "live"
+      },
+      prd_rsvp_stand: {
+        title: "ستاند المناسبات",
+        desc: "ابعت لضيوفك رابط دعوة يأكدوا منه حضورهم، وفي القاعة يلمسوا الستاند يشوفوا تفاصيل المناسبة.",
+        bullets: ["رابط دعوة وتأكيد حضور", "تفاصيل القاعة بلمسة موبايل", "تضيف عليه المعلومات اللي تحبها"],
+        price: "",
+        button: "",
+        titleEn: "Event Stand",
+        descEn: "Send guests an invitation link to confirm they are coming. At the venue, they tap the stand to see the event details.",
+        bulletsEn: ["Invitation link with RSVP", "Venue details with one tap", "Add any information you like"],
+        priceEn: "",
+        buttonEn: "",
+        link: "",
+        image: "mock:eventstand",
+        status: "soon"
+      },
+      prd_smart_loyalty: {
+        title: "كارت الولاء",
+        desc: "كل زيارة بختم، ولما الكارت يكمل زبونك ياخد هديته. سبب بسيط يخليه يرجع لك تاني.",
+        bullets: ["ختم مع كل زيارة", "إنت اللي تحدد الهدية وعدد الأختام", "تصميم بلوجو وألوان مشروعك"],
+        price: "",
+        button: "",
+        titleEn: "Loyalty Card",
+        descEn: "Every visit earns a stamp, and a full card earns a gift. A simple reason for customers to come back.",
+        bulletsEn: ["A stamp with every visit", "You choose the gift and the number of stamps", "Designed with your logo and colors"],
+        priceEn: "",
+        buttonEn: "",
+        link: "",
+        image: "mock:loyalty",
+        status: "soon"
+      },
+      prd_suggest: {
+        title: "على كيفك",
+        desc: "زبونك يكتب نفسه في إيه وميزانيته كام، والذكاء الاصطناعي يرشح له ياكل إيه من المنيو.",
+        bullets: ["ترشيحات على قد الميزانية", "بيراعي الحاجات اللي الزبون مش بيحبها", "بيعرف الطبق يكفي كام فرد"],
+        price: "",
+        button: "",
+        titleEn: "Ala Keifak",
+        descEn: "Customers say what they feel like eating and their budget, and AI suggests what to order from the menu.",
+        bulletsEn: ["Suggestions that fit the budget", "Avoids what the customer dislikes", "Knows how many people each dish serves"],
+        priceEn: "",
+        buttonEn: "",
+        link: "",
+        image: "mock:suggest",
+        status: "soon"
       }
     };
 
@@ -2125,9 +2196,33 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
 
     // المنيو الرقمي يظهر تلقائيًا لحد ما المنتجات تتحفظ في قاعدة البيانات أول مرة
     function visibleProducts() {
-      if (Object.keys(productsData || {}).length) return productsData;
+      // المنيو كان محفوظ لوحده قبل كده: كمّل عليه المنتجات الجديدة لحد ما الأدمن يدخل وتتحفظ
+      if (Object.keys(productsData || {}).length) return productsV2 ? productsData : { ...defaultProducts, ...productsData };
       return productsReadable && productsSeeded ? {} : defaultProducts;
     }
+
+    // منتج رابطه #contact يعني "اطلبه من نموذج التواصل" بدل ما يفتح موقع تاني
+    function isOrderLink(link) {
+      try {
+        const u = new URL(link);
+        return u.hash === "#contact" && ["matal-studio.work.gd", location.hostname].includes(u.hostname);
+      } catch { return false; }
+    }
+
+    document.getElementById("products-list").addEventListener("click", (e) => {
+      const a = e.target.closest("a[data-order]");
+      if (!a) return;
+      e.preventDefault();
+      const name = a.dataset.order;
+      const sub = document.getElementById("contact-sub");
+      const known = Array.from(sub.options).some((o) => o.value === name);
+      document.getElementById("contact-type").value = "منتجات مطل";
+      sub.value = known ? name : "منتج آخر";
+      const msg = document.getElementById("contact-msg");
+      if (!known && !msg.value.trim()) msg.value = `${name}: `;
+      document.getElementById("contact").scrollIntoView({ behavior: "smooth" });
+      document.getElementById("contact-biz").focus({ preventScroll: true });
+    });
 
     function renderProducts() {
       const list = document.getElementById("products-list");
@@ -2158,11 +2253,12 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         const mock = image.startsWith("mock:") ? mockVisuals[image.replace("mock:", "")] : "";
         const media = mock || !image ? (mock || PRODUCT_LOGO_TILE) : `<img src="${esc(image)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" alt="${title}">`;
         const price = pick("price");
+        const linkAttrs = isOrderLink(link) ? `href="#contact" data-order="${esc(item.title)}"` : `href="${esc(link)}" target="_blank" rel="noopener"`;
         const button = pick("button") || (en ? "Open product" : "ادخل على المنتج");
         return `
           <article class="matal-prd-card scroll-zoom" data-product-title="${title}" data-product-link="${esc(link)}">
             ${link
-              ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="matal-prd-media" aria-label="${title}">${media}</a>`
+              ? `<a ${linkAttrs} class="matal-prd-media" aria-label="${title}">${media}</a>`
               : `<div class="matal-prd-media">${media}</div>`}
             <div class="matal-prd-body">
               <div class="flex items-start justify-between gap-3">
@@ -2176,7 +2272,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
               <p class="text-matal-muted text-sm sm:text-base leading-relaxed">${esc(pick("desc"))}</p>
               ${bullets.length ? `<ul class="space-y-2 text-sm font-medium">${bullets.map((b) => `<li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-matal-sage text-xs mt-1.5" aria-hidden="true"></i><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}
               <div class="flex flex-wrap items-center gap-4 mt-auto pt-3">
-                ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="matal-shine inline-flex items-center gap-2 px-6 py-3 rounded-full bg-matal-navy text-matal-gold text-sm font-bold hover:bg-matal-navyLight transition">${esc(button)} <i class="fa-solid ${en ? "fa-arrow-right" : "fa-arrow-left"} text-xs"></i></a>` : ""}
+                ${link ? `<a ${linkAttrs} class="matal-shine inline-flex items-center gap-2 px-6 py-3 rounded-full bg-matal-navy text-matal-gold text-sm font-bold hover:bg-matal-navyLight transition">${esc(button)} <i class="fa-solid ${en ? "fa-arrow-right" : "fa-arrow-left"} text-xs"></i></a>` : ""}
                 ${soon ? `<span class="px-5 py-2.5 rounded-full bg-matal-cardSand text-matal-navy text-sm font-bold">${en ? "Coming soon" : "قريبًا"}</span>` : ""}
                 ${price ? `<span class="text-sm font-bold text-matal-sage">${esc(price)}</span>` : ""}
               </div>
@@ -2233,6 +2329,17 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         }, { onlyOnce: true });
       }, { onlyOnce: true });
 
+      // إضافة المنتجات الجديدة مرة واحدة من غير ما نلمس المحفوظ
+      onValue(ref(db, "meta/products_v2"), (v2Snap) => {
+        if (v2Snap.exists()) return;
+        onValue(ref(db, "products"), async (prdSnap) => {
+          try {
+            await set(ref(db, "products"), { ...defaultProducts, ...(prdSnap.val() || {}) });
+            await set(ref(db, "meta/products_v2"), true);
+          } catch {}
+        }, { onlyOnce: true });
+      }, { onlyOnce: true });
+
       onValue(ref(db, "meta/seeded_projects"), (seedSnap) => {
         if (!seedSnap.exists()) {
           set(ref(db, "projects"), defaultProjects).catch(() => {});
@@ -2268,6 +2375,11 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
 
     onValue(ref(db, "meta/products_ready"), (snap) => {
       productsSeeded = snap.val() === true;
+      renderProducts();
+    }, () => {});
+
+    onValue(ref(db, "meta/products_v2"), (snap) => {
+      productsV2 = snap.val() === true;
       renderProducts();
     }, () => {});
 
@@ -2310,7 +2422,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         heroCta: "استكشف خدماتنا",
         heroCtaProducts: "شوف منتجاتنا",
         productsTitle: "منتجاتنا",
-        productsSub: "أدوات جاهزة من مطل، تدخل عليها وتبدأ تستخدمها على طول",
+        productsSub: "أدوات من مطل تسهّل شغلك وتقرّبك من زبونك",
         servicesTitle: "خدماتنا",
         servicesSub: "نحوّل فكرة مشروعك لهوية واضحة وحضور رقمي يشدّ الانتباه من أول نظرة",
         portfolioTitle: "نماذج أعمالنا",
@@ -2339,7 +2451,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         heroCta: "Explore services",
         heroCtaProducts: "See our products",
         productsTitle: "Our Products",
-        productsSub: "Ready-made tools from Matal that you can open and start using right away",
+        productsSub: "Tools from Matal that make your work easier and bring you closer to your customers",
         servicesTitle: "Our Services",
         servicesSub: "Explore our services and illustrative work samples.",
         portfolioTitle: "Our Portfolio",
