@@ -844,7 +844,7 @@
         </div>
         <div>
           <label for="product-link" class="block text-sm font-medium mb-1">رابط المنتج <span id="product-link-star">*</span></label>
-          <input id="product-link" type="url" dir="ltr" placeholder="https://example.com" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
+          <input id="product-link" type="text" inputmode="url" dir="ltr" placeholder="https://example.com" class="w-full px-4 py-2.5 rounded-xl border border-black/15 text-left focus:outline-none focus:border-matal-gold">
         </div>
         <div>
           <label for="product-btn" class="block text-sm font-medium mb-1">كلام الزرار (اختياري)</label>
@@ -1167,17 +1167,17 @@
 
     const defaultProducts = {
       prd_menu: {
-        title: "المنيو الرقمي",
+        title: "مطل منيو",
         desc: "منيو لمطعمك برابط خاص وكود QR جاهز للطباعة. غيّر السعر من موبايلك، والكود المطبوع يفضل زي ما هو.",
         bullets: ["رابط خاص وكود QR ثابت", "تعديل الأصناف والأسعار من الموبايل", "بوستر وكروت ترابيزات جاهزة للطباعة"],
         price: "مجاني",
-        button: "ادخل على المنيو الرقمي",
-        titleEn: "Digital Menu",
+        button: "افتح مطل منيو",
+        titleEn: "Matal Menu",
         descEn: "A menu for your restaurant with its own link and a print-ready QR code. Change a price from your phone and the printed code stays the same.",
         bulletsEn: ["Own link and a permanent QR code", "Edit items and prices from your phone", "Print-ready poster and table cards"],
         priceEn: "Free",
-        buttonEn: "Open the Digital Menu",
-        link: "https://www.easymenu.work.gd/",
+        buttonEn: "Open Matal Menu",
+        link: "/menu",
         image: "mock:matalmenu",
         status: "live"
       }
@@ -2115,7 +2115,8 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
 
     function safeLink(v) {
       try {
-        const u = new URL(String(v || "").trim());
+        const raw = String(v || "").trim();
+        const u = /^\/(?!\/)/.test(raw) ? new URL(raw, location.origin) : new URL(raw);
         return ["http:", "https:"].includes(u.protocol) ? u.href : "";
       } catch { return ""; }
     }
@@ -2154,6 +2155,8 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         const bullets = (en && enBullets) || (Array.isArray(item.bullets) ? item.bullets : []);
         const soon = item.status === "soon";
         const link = soon ? "" : safeLink(item.link);
+        // صفحات موقعنا تفتح في نفس التاب
+        const tab = link.startsWith(location.origin + "/") ? "" : ` target="_blank" rel="noopener"`;
         const image = item.image || "";
         const mock = image.startsWith("mock:") ? mockVisuals[image.replace("mock:", "")] : "";
         const media = mock || !image ? (mock || PRODUCT_LOGO_TILE) : `<img src="${esc(image)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}'" alt="${title}">`;
@@ -2162,7 +2165,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
         return `
           <article class="matal-prd-card scroll-zoom" data-product-title="${title}" data-product-link="${esc(link)}">
             ${link
-              ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="matal-prd-media" aria-label="${title}">${media}</a>`
+              ? `<a href="${esc(link)}"${tab} class="matal-prd-media" aria-label="${title}">${media}</a>`
               : `<div class="matal-prd-media">${media}</div>`}
             <div class="matal-prd-body">
               <div class="flex items-start justify-between gap-3">
@@ -2176,7 +2179,7 @@ document.getElementById("contact-form")?.addEventListener("submit", async (e) =>
               <p class="text-matal-muted text-sm sm:text-base leading-relaxed">${esc(pick("desc"))}</p>
               ${bullets.length ? `<ul class="space-y-2 text-sm font-medium">${bullets.map((b) => `<li class="flex items-start gap-2.5"><i class="fa-solid fa-check text-matal-sage text-xs mt-1.5" aria-hidden="true"></i><span>${esc(b)}</span></li>`).join("")}</ul>` : ""}
               <div class="flex flex-wrap items-center gap-4 mt-auto pt-3">
-                ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="matal-shine inline-flex items-center gap-2 px-6 py-3 rounded-full bg-matal-navy text-matal-gold text-sm font-bold hover:bg-matal-navyLight transition">${esc(button)} <i class="fa-solid ${en ? "fa-arrow-right" : "fa-arrow-left"} text-xs"></i></a>` : ""}
+                ${link ? `<a href="${esc(link)}"${tab} class="matal-shine inline-flex items-center gap-2 px-6 py-3 rounded-full bg-matal-navy text-matal-gold text-sm font-bold hover:bg-matal-navyLight transition">${esc(button)} <i class="fa-solid ${en ? "fa-arrow-right" : "fa-arrow-left"} text-xs"></i></a>` : ""}
                 ${soon ? `<span class="px-5 py-2.5 rounded-full bg-matal-cardSand text-matal-navy text-sm font-bold">${en ? "Coming soon" : "قريبًا"}</span>` : ""}
                 ${price ? `<span class="text-sm font-bold text-matal-sage">${esc(price)}</span>` : ""}
               </div>

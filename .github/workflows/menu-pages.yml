@@ -1,0 +1,24 @@
+# Every hour: a page for each restaurant in menu/m/, so its name shows when the link is shared. Touches nothing else.
+name: menu pages
+on:
+  schedule: [{ cron: "17 * * * *" }]
+  workflow_dispatch:
+permissions: { contents: write, pages: write }
+concurrency: { group: menu-pages }
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node .github/menu-pages.mjs
+      - name: Save and publish when something changed
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          git add menu/m
+          git diff --cached --quiet && exit 0
+          git -c user.name="matal-menu" -c user.email="actions@users.noreply.github.com" commit -m "صفحات المطاعم"
+          git pull --rebase && git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null

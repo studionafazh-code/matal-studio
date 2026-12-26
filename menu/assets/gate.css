@@ -1,0 +1,34 @@
+/* صفحة الدخول: نفس المدينة، نهار للي جاي ياكل وليل لصاحب المطعم */
+body.gate{--d:0px;margin:0;height:100vh;height:100svh;min-height:560px;position:relative;overflow:hidden;background:var(--night);display:grid;grid-template-columns:1fr 1fr}
+.gate .scene{position:absolute;inset:0;overflow:hidden}
+.gate .scene svg{position:absolute;left:0;bottom:0;width:100%}
+.gate .peaks{height:39%}.gate .city{height:23%}
+.gate .night{background:linear-gradient(180deg,var(--night),var(--navy) 45%,#33473f 78%,#5b7468)}
+.gate .day{background:linear-gradient(180deg,#a9bdb0,#dcd9bf 38%,#efd9ae 66%,#e6bf88)}
+.gate .disc{position:absolute;border-radius:50%}
+.gate .sun{width:clamp(100px,12vw,190px);aspect-ratio:1;right:6%;bottom:33%;background:#fbf0d6;box-shadow:0 0 0 26px rgb(251 240 214/.28),0 0 120px 40px rgb(251 240 214/.6)}
+.gate .moon{width:58px;aspect-ratio:1;left:5%;top:7%;box-shadow:inset -15px 7px 0 0 #f3f0ea;transform:rotate(-8deg)}
+.gate .stars{height:62%!important;top:0;bottom:auto!important}
+.gate .brand{position:absolute;z-index:3;top:1.3rem;left:50%;translate:-50% 0;margin:0;font-size:1rem;line-height:1}
+.gate .brand .logo{background:var(--cream);color:var(--night);border-radius:14px;padding:.6rem 1.05rem;min-height:48px}
+.gate .door{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.9rem;padding:clamp(5.8rem,17vh,11rem) clamp(1.2rem,4vw,4rem) 0;text-decoration:none}
+.gate .door h2{font-size:clamp(2.1rem,5vw,4.4rem);font-weight:900;line-height:1.35}
+.gate .door p{font-size:clamp(1rem,1.5vw,1.25rem);font-weight:500;max-width:25ch;text-wrap:balance}
+.gate .door .btn{margin-top:.5rem;font-size:clamp(1.05rem,1.4vw,1.25rem);min-height:58px;padding-inline:1.7em}
+.gate .eat{color:var(--night)}.gate .eat .btn{background:var(--night);color:#fff}
+.gate .own{color:#fff}.gate .own p{color:#ece6da}
+.gate .door:focus-visible{outline:4px solid var(--gold);outline-offset:-12px;border-radius:20px}
+.gate.to-eat .door,.gate.to-own .door{opacity:0;transition:opacity .2s}
+@media(max-width:720px){
+  body.gate{grid-template-columns:1fr;grid-template-rows:1fr 1fr;min-height:600px}
+  .gate .day svg{bottom:47%}.gate .peaks{height:21%}.gate .city{height:11%}
+  .gate .sun{width:76px;right:5%;bottom:63%;box-shadow:0 0 0 14px rgb(251 240 214/.28),0 0 70px 24px rgb(251 240 214/.6)}
+  .gate .moon{width:38px;top:54%;left:6%;box-shadow:inset -10px 5px 0 0 #f3f0ea}
+  .gate .stars{top:50%!important;height:32%!important}
+  .gate .door{padding:6.2rem 1.2rem 0;gap:.45rem}.gate .own{padding-top:2.6rem}
+  .gate .door .btn{min-height:52px;margin-top:.35rem}
+  .gate .brand{top:.9rem}
+}
+/* بعد التجربة بالخط الحقيقي: علامة الاستفهام ماتدخلش على الناحية التانية، والقمر ما يلمسش العنوان */
+@media(min-width:721px){.gate .door h2{font-size:clamp(2.1rem,4.6vw,4.4rem)}.gate .eat{padding-left:calc(clamp(1.2rem,4vw,4rem) + 4vw)}}
+@media(max-width:720px){.gate .moon{width:30px;top:51.8%;left:4%;box-shadow:inset -8px 4px 0 0 #f3f0ea}}
