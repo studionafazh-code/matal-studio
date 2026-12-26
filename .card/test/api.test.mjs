@@ -7,7 +7,7 @@ async function signIn(email) { await sql('delete from public.card_limits'); cons
   const { code } = await (await fetch(F + '/test/code?email=' + email)).json(); return 'Bearer ' + (await (await fetch(F + '/auth/v1/verify', { method: 'POST', body: JSON.stringify({ email, token: code }) })).json()).access_token; }
 test('من غير دخول أو من موقع تاني: مرفوض', async () => {
   assert.equal((await post('c/open', { slug: 'x-x' }, null, 'https://evil.example')).status, 403); assert.equal((await post('c/open', { slug: 'x-x' }, null, null)).status, 403);
-  for (const p of ['s/me', 's/scan', 's/find', 's/pick', 's/new', 's/who', 's/stamp', 's/redeem', 's/undo']) assert.equal((await post(p, {})).status, 401, p); for (const p of ['o/me', 'o/history', 'o/save', 'o/staff', 'a/info', 'a/copy', 'a/copy-now']) assert.equal((await post(p, {})).status, 401, p);
+  for (const p of ['s/me', 's/scan', 's/find', 's/pick', 's/new', 's/who', 's/stamp', 's/redeem', 's/undo']) assert.equal((await post(p, {})).status, 401, p); for (const p of ['o/me', 'o/history', 'o/people', 'o/person', 'o/add', 'o/set', 'o/save', 'o/staff', 'a/info', 'a/copy', 'a/copy-now']) assert.equal((await post(p, {})).status, 401, p);
   assert.equal((await post('s/stamp', { ticket: crypto.randomUUID(), count: 1 }, 'Card ' + 'a'.repeat(43))).status, 401); assert.equal((await post('constructor', {})).status, 404); assert.equal((await fetch(B + '/api/live')).status, 403);
   assert.equal((await post('send-code', { email: 'a@b.com', ts: Date.now() - 5000, sig: 'x', nonce: 1 })).status, 400);
 });

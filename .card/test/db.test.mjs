@@ -1,5 +1,5 @@
 // The rules, against a real Postgres with many connections at once.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash, randomBytes } from 'node:crypto'; import pg from 'pg';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash, randomBytes, randomUUID } from 'node:crypto'; import pg from 'pg';
 const pool = new pg.Pool({ host: '127.0.0.1', user: 'postgres', password: 'x', database: 'card_test', max: 30 });
 const G = 'test-gate', sha = s => createHash('sha256').update(s).digest('hex'), rnd = () => sha(randomBytes(16));
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
@@ -141,6 +141,11 @@ test('السجل: مين عمل إيه، ولكل محل سجله بس، ومف�
   for (const bad of ['', 'ا', 'صاحب المحل', 'الزبون']) { await err(login(s, s.pin, bad), 'bad_staff'); await err(call('card_staff_who', [G, m, bad]), 'bad_staff'); }
   await call('card_staff_who', [G, m, 'كريم']); const t = await scan(s, h, m), f = await call('card_stamp', [G, m, t.ticket, 1]); assert.equal((await log(s)).events[0].who, 'كريم');
   await q("update public.card_sessions set who='' where token_hash=$1", [m]); await err(call('card_undo', [G, m, f.event]), 'need_who'); await err(call('card_new', [G, m, rnd(), 'حد']), 'need_who'); await err(call('card_stamp', [G, m, t.ticket, 1]), 'need_who');
+});
+test('صاحب المحل بس يفتح زباينه ويزوّد ويشيل', async () => {
+  const s = await shop(), z = await shop(), sd = randomUUID(), k = (await call('card_person_new', [G, s.id, rnd(), sd, 'سلمى'], s.uid)).card.code, set = (d, u = s.uid, i = s.id) => call('card_person_set', [G, i, k, d], u);
+  assert.equal((await call('card_people', [G, s.id, 'سلمي'], s.uid)).list.length, 1); assert.equal((await call('card_person', [G, s.id, k], s.uid))._seed, sd); await err(set('add', z.uid), 'not_yours'); await err(call('card_people', [G, s.id, ''], z.uid), 'not_yours'); await err(call('card_person', [G, s.id, k], z.uid), 'not_yours'); assert.equal((await set('add', z.uid, z.id)).error, 'no_card');
+  await err(set('take'), 'bad_request'); for (let i = 0; i < 6; i++) await set('add'); await err(set('add'), 'complete'); const f = await set('fresh'); assert.deepEqual([f.card.stamps, f.card.code, f.card.round, f._seed], [0, k, 2, sd]);
 });
 test('أسماء غريبة: تتنضف', async () => {
   const s = await shop({ name: '<b>كافيه</b>\u202e  الركن' }); assert.equal(s.name, 'b كافيه /b الركن');

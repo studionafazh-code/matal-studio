@@ -85,19 +85,19 @@ export async function start(root) {
 
   async function scan(text = '') {
     const my = ++turn; root.className = 'till';
-    const video = el('video', { playsinline: true, muted: true, autoplay: true }), hint = el('p', {}, 'بنفتح الكاميرا…'), cam = el('div', { class: 'cam' }, video, hint), msg = el('p', { class: 'say bad', role: 'status' }, text);
+    const video = el('video', { playsinline: true, muted: true, autoplay: true }), hint = el('p', {}, 'بنفتح الكاميرا…'), cam = el('div', { class: 'cam', hidden: true }, video, hint), eye = el('button', { class: 'btn line', type: 'button', onclick: () => { store.set('cam', '1'); look(); } }, 'امسح بالكاميرا'), msg = el('p', { class: 'say bad', role: 'status' }, text);
     const found = el('ul', { class: 'found' }); let wait, asked = 0;
     const input = el('input', { class: 'in', id: 'q', autocomplete: 'off', enterkeyhint: 'search', maxlength: 30, oninput: () => {
-      clearTimeout(wait); asked++; msg.textContent = ''; const v = input.value.trim(), d = digits(v), num = d && !/\p{L}/u.test(v);
-      if (num ? d.length < 4 : v.length < 2) return found.replaceChildren();
-      if (num && d.length === 6) { found.replaceChildren(); return read(d); } // the changing number on the customer's phone
+      clearTimeout(wait); asked++; msg.textContent = ''; found.replaceChildren(); if (!input.value.trim()) return look4(''); const v = input.value.trim(), d = digits(v), num = d && !/\p{L}/u.test(v);
+      if (num ? d.length < 4 : v.length < 2) return;
+      if (num && d.length === 6) return read(d); // the changing number on the customer's phone
       wait = setTimeout(() => look4(v, num), 300);
     } });
     async function look4(v, num) {
       const mine = ++asked, r = await send('find', { q: v }); if (my !== turn || mine !== asked || ended(r)) return;
       if (r.error) { msg.className = 'say bad'; msg.textContent = r.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : say(r.error); return found.replaceChildren(); }
       found.replaceChildren(...r.list.map(c => el('li', {}, el('button', { type: 'button', onclick: () => pick(c.code) }, el('bdi', {}, c.name || 'من غير اسم'), el('span', { class: 'cd4' }, c.code), el('small', {}, c.status === 'complete' ? 'كمل، ليه هدية' : `${c.stamps} من ${c.goal}`)))));
-      msg.className = 'say'; msg.textContent = r.list.length ? '' : num ? 'مفيش زبون بالكود ده.' : 'مفيش زبون بالاسم ده.';
+      msg.className = 'say'; msg.textContent = r.list.length ? '' : !v ? 'لسه مفيش زباين. دوس "زبون جديد".' : num ? 'مفيش زبون بالكود ده.' : 'مفيش زبون بالاسم ده.';
     }
     async function pick(code) {
       if (busy) return; busy = true; const r = await send('pick', { code }); if (my !== turn || ended(r)) return; busy = false;
@@ -112,17 +112,19 @@ export async function start(root) {
       msg.className = 'say bad'; msg.textContent = say(r.error); if (code.length === 6) input.select(); busy = false;
     }
     const undoBar = last && Date.now() < last.until && el('div', { class: 'last' }, el('span', {}, `آخر ختم: ${last.card.stamps} من ${last.card.goal}`), el('button', { class: 'btn quiet', onclick: undo }, 'إلغاء الختم'));
-    root.replaceChildren(top(), net, el('div', { class: 'find' }, el('label', { for: 'q' }, 'كود الزبون أو اسمه'), el('div', { class: 'find-b' }, input, el('button', { class: 'btn', type: 'button', onclick: newOne }, 'زبون جديد'))), msg, found, ...undoBar ? [undoBar] : [], cam);
+    root.replaceChildren(top(), net, el('div', { class: 'find' }, el('label', { for: 'q' }, 'كود الزبون أو اسمه'), el('div', { class: 'find-b' }, input, el('button', { class: 'btn', type: 'button', onclick: newOne }, 'زبون جديد'))), msg, found, ...undoBar ? [undoBar] : [], eye, cam);
+    if (!text) look4('');
     if (matchMedia('(pointer:fine)').matches) input.focus();
-    try {
+    if (store.get('cam')) look();
+    async function look() { eye.hidden = true; cam.hidden = false; try {
       if (!stream?.active) stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } } });
       if (my !== turn) return; video.srcObject = stream; await video.play().catch(() => {}); cam.classList.add('on'); hint.textContent = 'أو وجّه الكاميرا على كود الزبون';
-      const look = await reader();
-      while (my === turn) { if (!busy && !document.hidden && video.readyState >= 2) { const t = await look(video).catch(() => null); if (t && my === turn) await read(t); } await new Promise(r => setTimeout(r, 120)); }
+      const see = await reader();
+      while (my === turn) { if (!busy && !document.hidden && video.readyState >= 2) { const t = await see(video).catch(() => null); if (t && my === turn) await read(t); } await new Promise(r => setTimeout(r, 120)); }
     } catch (e) {
       if (my !== turn) return; stopCam(); cam.classList.remove('on'); video.remove();
       hint.textContent = e?.name === 'NotAllowedError' ? 'الكاميرا مقفولة على الصفحة دي. اسمح بيها من إعدادات المتصفح، أو اكتب كود الزبون.' : 'مفيش كاميرا هنا. اكتب كود الزبون أو اسمه.';
-    }
+    } }
   }
   function card(r) {
     const my = ++turn; const act = async (path, body, ok) => { const x = await send(path, { ticket: r.ticket, ...body }); if (my !== turn || ended(x)) return; if (x.error) return x.error; ok(x); };
@@ -142,7 +144,7 @@ export async function start(root) {
   }
   async function made({ token: key, card: c }) {
     const my = ++turn, link = `${HOME}/c/${slug}#${key}`, qr = el('div', { class: 'made-qr' });
-    root.replaceChildren(top(), net, el('section', { class: 'got' }, el('p', { class: 'n', role: 'status' }, 'كارت ', el('bdi', {}, c.name), ' جاهز'), el('p', { class: 'who-is' }, 'كوده ', el('b', {}, c.code)), qr, el('p', { class: 'sub' }, 'خلي الزبون يمسح الكود ده بموبايله دلوقتي ويحفظ الكارت. اللينك ده مش هيظهر تاني.'),
+    root.replaceChildren(top(), net, el('section', { class: 'got' }, el('p', { class: 'n', role: 'status' }, 'كارت ', el('bdi', {}, c.name), ' جاهز'), el('p', { class: 'who-is' }, 'كوده ', el('b', {}, c.code)), qr, el('p', { class: 'sub' }, 'خلي الزبون يمسح الكود ده بموبايله دلوقتي ويحفظ الكارت، أو ابعتله الرابط.'),
       el('a', { class: 'btn line', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`كارتك في ${shop.name}، كودك ${c.code}:\n${link}`) }, 'ابعته واتساب'),
       el('button', { class: 'btn big deep', onclick: async e => { const b = e.currentTarget; b.disabled = true; const r = await send('pick', { code: c.code }); if (my !== turn || ended(r)) return; b.disabled = false; r.ticket ? card(r) : toast(say(r.error)); } }, 'اختم له'), el('button', { class: 'btn quiet', onclick: () => scan() }, 'الزبون اللي بعده')));
     if (!window.qrcode) await new Promise(ok => document.head.append(el('script', { src: '/menu/vendor/qrcode.js', onload: ok, onerror: ok })));

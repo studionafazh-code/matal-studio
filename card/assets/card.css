@@ -141,3 +141,5 @@ body{background:#faf8f5}
 .shops{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.8rem}
 .foot{margin-top:2.6rem;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;color:var(--muted);font-size:.93rem;align-items:center}
 .fold{margin-top:2rem}.fold summary{font-weight:700;cursor:pointer;padding:.6rem 0}
+
+.people{display:grid;gap:.8rem;max-width:640px;margin:1rem 0 1.6rem}.one{display:grid;gap:1rem;max-width:480px;margin-inline:auto;justify-items:stretch}.one .n{font-size:2.2rem;font-weight:700;text-align:center;margin:0}.one .sub,.one .who-is{text-align:center;margin:0}.one h1{text-align:center;margin:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}.two .big{grid-column:1/-1}.one .made-qr{margin-inline:auto}[hidden]{display:none!important}

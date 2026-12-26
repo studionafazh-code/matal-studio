@@ -4,6 +4,9 @@ const json = (o, status = 200) => new Response(JSON.stringify(o), { status, head
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const fresh = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+// a customer's private link. It is worked out from the card's seed and our secret, so it is never stored anywhere
+const linkOf = async (env, seed) => { const k = await crypto.subtle.importKey('raw', enc.encode(env.GATE_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode('link:' + seed))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const made = async env => { const seed = crypto.randomUUID(), token = await linkOf(env, seed); return { seed, token, hash: await sha(token) }; };
 const TOKEN = /^[A-Za-z0-9_-]{43}$/, UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, SLUG = /^[a-z0-9-]{3,32}$/;
 const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 class Bad extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
@@ -92,7 +95,7 @@ const design = b => ({ name: str(b.name, 80), kind: str(b.kind, 20), color: str(
 
 // each call: [who is asking, what to do]. b = body, h = sha256 of the secret in the header, x = everything else
 const ROUTES = {
-  'c/open': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_open', { p_ip: await visitor(req, env), p_slug: b.slug, p_hash: await sha(token), p_name: str(b.name, 60) }); return r.error ? r : { token, ...r }; }],
+  'c/open': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const { seed, token, hash } = await made(env), r = await rpc(env, 'card_open', { p_ip: await visitor(req, env), p_slug: b.slug, p_hash: hash, p_name: str(b.name, 60), p_seed: seed }); return r.error ? r : { token, ...r }; }],
   'c/state': ['Card', (b, h, { env }) => rpc(env, 'card_state', { p_hash: h })],
   'c/code': ['Card', (b, h, { env }) => rpc(env, 'card_code', { p_hash: h })],
   'c/name': ['Card', (b, h, { env }) => rpc(env, 'card_name', { p_hash: h, p_name: str(b.name, 60) })],
@@ -104,12 +107,16 @@ const ROUTES = {
   's/scan': ['Staff', async (b, h, { env, ctx }) => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(b.code, 60).trim()), n = q ? null : latin(b.code); if (!q && n.length !== 6) return { error: 'code_old' }; const r = await rpc(env, 'card_scan', { p_session: h, p_qr_hash: q ? await sha(q[1]) : null, p_num: n }); tell(env, ctx, r._room && 'c:' + r._room, { kind: 'code' }); return r; }],
   's/find': ['Staff', (b, h, { env }) => { const q = str(b.q, 60), n = latin(q); return rpc(env, 'card_find', { p_session: h, p_q: n && !/\p{L}/u.test(q) ? n : q }); }],
   's/pick': ['Staff', (b, h, { env }) => rpc(env, 'card_pick', { p_session: h, p_code: str(b.code, 5) })],
-  's/new': ['Staff', async (b, h, { env }) => { const token = fresh(), r = await rpc(env, 'card_new', { p_session: h, p_hash: await sha(token), p_name: str(b.name, 60) }); return r.error ? r : { token, ...r }; }],
+  's/new': ['Staff', async (b, h, { env }) => { const { seed, token, hash } = await made(env), r = await rpc(env, 'card_new', { p_session: h, p_hash: hash, p_name: str(b.name, 60), p_seed: seed }); return r.error ? r : { token, ...r }; }],
   's/stamp': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_stamp', { p_session: h, p_ticket: id(b.ticket), p_count: Number(b.count) | 0 }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'stamp', card: r.card }); return r; }],
   's/redeem': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_redeem', { p_session: h, p_ticket: id(b.ticket) }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'reward', card: r.card, reward: r.reward }); return r; }],
   's/undo': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_undo', { p_session: h, p_event: event(b.event) }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; }],
   'o/me': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_owner', {}, auth)],
   'o/board': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_board', { p_shop: id(b.shop) }, auth)],
+  'o/people': ['Bearer', (b, h, { env, auth }) => { const q = str(b.q, 60), n = latin(q); return rpc(env, 'card_people', { p_shop: id(b.shop), p_q: n && !/\p{L}/u.test(q) ? n : q }, auth); }],
+  'o/person': ['Bearer', async (b, h, { env, auth }) => { const r = await rpc(env, 'card_person', { p_shop: id(b.shop), p_code: str(b.code, 5) }, auth); return r._seed ? { ...r, token: await linkOf(env, r._seed) } : r; }],
+  'o/add': ['Bearer', async (b, h, { env, auth }) => { const { seed, token, hash } = await made(env), r = await rpc(env, 'card_person_new', { p_shop: id(b.shop), p_hash: hash, p_seed: seed, p_name: str(b.name, 60) }, auth); return r.error ? r : { ...r, token }; }],
+  'o/set': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_person_set', { p_shop: id(b.shop), p_code: str(b.code, 5), p_do: str(b.do, 5) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: b.do === 'add' ? 'stamp' : 'undo', card: r.card }); return r; }],
   'o/history': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_history', { p_shop: id(b.shop), p_before: b.before ? event(b.before) : null, p_who: str(b.who, 40) }, auth)],
   'o/slug': ['Bearer', async (b, h, { env, auth }) => ({ free: await rpc(env, 'card_slug_free', { p_slug: str(b.slug, 40) }, auth) })],
   'o/create': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_create', { d: { ...design(b), slug: str(b.slug, 40), tz: str(b.tz, 60) } }, auth)],

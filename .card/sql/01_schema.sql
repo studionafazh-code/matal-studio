@@ -44,6 +44,7 @@ create table public.cards (
  shop_id uuid not null references public.card_shops(id) on delete cascade,
  program_id uuid not null references public.card_programs(id),
  recovery_hash text unique, -- sha256 of the customer's private link. Moves to the next card after the gift
+ seed uuid, -- the server makes the private link from this and its own secret, so the owner can show it again
  code text not null check (code ~ '^[0-9]{4,5}$'), -- the customer's own number in this shop. It finds the card, it never gives the gift
  name text not null default '' check (length(name) <= 30),
  stamps int not null default 0 check (stamps between 0 and 12),
@@ -61,7 +62,7 @@ create table public.card_events (
  card_id uuid references public.cards(id) on delete cascade, -- empty for what is not about one card
  staff_id uuid references public.card_staff(id), -- empty when it was not done from the cashier's page
  who text not null default '', -- the name the cashier wrote, or the owner, the customer, the studio
- kind text not null check (kind in ('stamp','undo','reward','new','in','out','shop','edit','code','stop','start','pause','resume')),
+ kind text not null check (kind in ('stamp','undo','reward','new','in','out','shop','edit','code','stop','start','pause','resume','take','zero')),
  note text not null default '',
  count int not null default 1, ref bigint references public.card_events(id),
  via text not null default 'live' check (via in ('live','code')), -- live: from the customer's phone. code: the cashier looked the card up
