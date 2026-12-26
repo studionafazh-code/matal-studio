@@ -10,7 +10,7 @@ class Bad extends Error { constructor(code, status = 400) { super(code); this.co
 
 // what the database may say out loud. Anything else is logged and answered with "busy"
 const KNOWN = { session: 401, not_signed_in: 401, banned: 403, forbidden: 403, not_yours: 403, no_shop: 404, bad_request: 400, ticket_old: 409, complete: 409, cooldown: 409, too_much: 409, not_complete: 409, undo_late: 409, undo_gift: 409,
-  shops_full: 409, bad_name: 400, bad_reward: 400, bad_who: 400, need_live: 409, slug_taken: 409, suspended: 403 };
+  shops_full: 409, bad_name: 400, bad_reward: 400, bad_who: 400, bad_staff: 400, need_who: 409, need_live: 409, slug_taken: 409, suspended: 403 };
 const SOFT = { no_shop: 404, no_card: 404, too_many: 429, bad_pin: 401, stopped: 403, code_old: 409, other_shop: 409 };
 
 async function rpc(env, fn, args = {}, auth) {
@@ -97,8 +97,9 @@ const ROUTES = {
   'c/code': ['Card', (b, h, { env }) => rpc(env, 'card_code', { p_hash: h })],
   'c/name': ['Card', (b, h, { env }) => rpc(env, 'card_name', { p_hash: h, p_name: str(b.name, 60) })],
   's/shop': [null, (b, h, { env }) => SLUG.test(b.slug || '') ? rpc(env, 'card_shop', { p_slug: b.slug }) : { error: 'no_shop' }],
-  's/login': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_staff_login', { p_ip: await visitor(req, env), p_slug: b.slug, p_pin: latin(b.pin), p_session: await sha(token) }); return r.error ? r : { token, ...r }; }],
+  's/login': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const token = fresh(), r = await rpc(env, 'card_staff_login', { p_ip: await visitor(req, env), p_slug: b.slug, p_pin: latin(b.pin), p_session: await sha(token), p_who: str(b.who, 40) }); return r.error ? r : { token, ...r }; }],
   's/me': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_me', { p_session: h })],
+  's/who': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_who', { p_session: h, p_who: str(b.who, 40) })],
   's/out': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_logout', { p_session: h })],
   's/scan': ['Staff', async (b, h, { env, ctx }) => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(b.code, 60).trim()), n = q ? null : latin(b.code); if (!q && n.length !== 6) return { error: 'code_old' }; const r = await rpc(env, 'card_scan', { p_session: h, p_qr_hash: q ? await sha(q[1]) : null, p_num: n }); tell(env, ctx, r._room && 'c:' + r._room, { kind: 'code' }); return r; }],
   's/find': ['Staff', (b, h, { env }) => { const q = str(b.q, 60), n = latin(q); return rpc(env, 'card_find', { p_session: h, p_q: n && !/\p{L}/u.test(q) ? n : q }); }],
@@ -109,6 +110,7 @@ const ROUTES = {
   's/undo': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_undo', { p_session: h, p_event: event(b.event) }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; }],
   'o/me': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_owner', {}, auth)],
   'o/board': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_board', { p_shop: id(b.shop) }, auth)],
+  'o/history': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_history', { p_shop: id(b.shop), p_before: b.before ? event(b.before) : null, p_who: str(b.who, 40) }, auth)],
   'o/slug': ['Bearer', async (b, h, { env, auth }) => ({ free: await rpc(env, 'card_slug_free', { p_slug: str(b.slug, 40) }, auth) })],
   'o/create': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_create', { d: { ...design(b), slug: str(b.slug, 40), tz: str(b.tz, 60) } }, auth)],
   'o/save': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_save', { p_shop: id(b.shop), d: design(b) }, auth)],

@@ -12,5 +12,5 @@ const set = c => { card = c; view.set(c); count(c); };
 const scan = () => desk.replaceChildren(el('section', { class: 'got' }, el('p', { class: 'n' }, 'زبون واقف قدامك'), el('p', { class: 'sub' }, 'في المحل، الكاشير بيكتب كود الزبون أو اسمه، أو يمسح الصورة بالكاميرا.'), el('button', { class: 'btn big navy', onclick: got }, 'افتح كارت أحمد')));
 const got = () => desk.replaceChildren(gotCard({ card, max: Math.min(3, card.goal - card.stamps) }, {
   stamp: c => { before = card; const s = card.stamps + c; set({ ...card, stamps: s, status: s === card.goal ? 'complete' : 'active' }); code(); desk.replaceChildren(doneCard(card, 'تم ✓', el('button', { class: 'btn big deep', onclick: scan }, card.status === 'complete' ? 'سلّم الهدية' : 'الزيارة اللي بعدها'), el('button', { class: 'btn line', onclick: () => { set(before); scan(); } }, 'إلغاء الختم'))); },
-  redeem: () => { set({ ...card, no: 'demo' + ++n, stamps: 0, status: 'active' }); code(); toast('الهدية اتسلمت، وبدأ كارت جديد.'); scan(); }, back: scan, backText: 'رجوع' }));
+  redeem: () => { set({ ...card, no: 'demo' + ++n, stamps: 0, status: 'active' }); code(); toast('الهدية اتسلمت، وبدأ كارت جديد.'); scan(); }, back: scan, backText: 'رجوع', who: 'سارة' }));
 scan();

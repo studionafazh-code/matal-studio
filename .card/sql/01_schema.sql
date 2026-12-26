@@ -58,13 +58,16 @@ create unique index cards_code on public.cards(shop_id, code) where status <> 'r
 create table public.card_events (
  id bigint generated always as identity primary key,
  shop_id uuid not null references public.card_shops(id) on delete cascade,
- card_id uuid not null references public.cards(id) on delete cascade,
- staff_id uuid references public.card_staff(id), -- empty when the owner did it
- kind text not null check (kind in ('stamp','undo','reward')),
+ card_id uuid references public.cards(id) on delete cascade, -- empty for what is not about one card
+ staff_id uuid references public.card_staff(id), -- empty when it was not done from the cashier's page
+ who text not null default '', -- the name the cashier wrote, or the owner, the customer, the studio
+ kind text not null check (kind in ('stamp','undo','reward','new','in','out','shop','edit','code','stop','start','pause','resume')),
+ note text not null default '',
  count int not null default 1, ref bigint references public.card_events(id),
  via text not null default 'live' check (via in ('live','code')), -- live: from the customer's phone. code: the cashier looked the card up
  prev_stamp_at timestamptz, at timestamptz not null default now(), undone_at timestamptz);
 create index on public.card_events(shop_id, at desc);
+create index on public.card_events(shop_id, id desc);
 create index on public.card_events(card_id);
 create index on public.card_events(staff_id);
 create unique index on public.card_events(ref) where kind = 'undo';
@@ -82,6 +85,7 @@ create index on public.card_codes(used_by);
 
 create table public.card_sessions (
  token_hash text primary key, staff_id uuid not null references public.card_staff(id) on delete cascade,
+ who text not null default '',
  created_at timestamptz not null default now(), expires_at timestamptz not null);
 create index on public.card_sessions(staff_id);
 
