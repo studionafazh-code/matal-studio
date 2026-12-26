@@ -23,11 +23,11 @@ async function solve(email) {
 }
 
 export function mountAuth(root, onDone) {
-  let email = '', timer;
+  let email = '', timer, len = 6;
   async function send(msg, btn) {
     btn.disabled = true; msg.textContent = 'بنبعت الكود…'; let d;
     try { d = await call('send-code', { email, website: root.querySelector('.hp input')?.value || '', ...await solve(email) }); } catch { d = { error: 'net' }; }
-    btn.disabled = false; if (d.ok) return true;
+    btn.disabled = false; if (d.ok) { len = d.digits || 6; return true; }
     msg.textContent = d.error === 'wait' ? `الكود اتبعت من شوية. تقدر تطلب غيره بعد ${d.seconds} ثانية.` : SAY[d.error] || SAY.mail_down;
   }
   function emailStep() {
@@ -41,11 +41,11 @@ export function mountAuth(root, onDone) {
   }
   function codeStep() {
     db().catch(() => {}); let busy = false; const msg = el('p', { class: 'msg', role: 'status' }), btn = el('button', { class: 'btn' }, 'ادخل');
-    const input = el('input', { class: 'in code', id: 'cd', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 10, oninput: () => { input.value = digits(input.value).slice(0, 6); if (input.value.length === 6) check(); } });
+    const input = el('input', { class: 'in code', id: 'cd', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: len + 4, oninput: () => { input.value = digits(input.value).slice(0, len); if (input.value.length === len) check(); } });
     const again = el('button', { class: 'txt', type: 'button', onclick: async () => { if (await send(msg, again)) { msg.textContent = 'بعتنا كود جديد.'; count(); } } });
     const count = () => { let s = 90; clearInterval(timer); const t = () => { again.disabled = s > 0; again.textContent = s > 0 ? `ابعت كود تاني بعد ${s}` : 'ابعت كود تاني'; if (s-- <= 0) clearInterval(timer); }; t(); timer = setInterval(t, 1000); };
     async function check() {
-      if (busy) return; if (input.value.length < 6) { msg.textContent = 'الكود 6 أرقام.'; return; }
+      if (busy) return; if (input.value.length < len) { msg.textContent = `الكود ${len} أرقام.`; return; }
       busy = btn.disabled = true; msg.textContent = 'بنراجع الكود…';
       try { const { error } = await (await db()).auth.verifyOtp({ email, token: input.value, type: 'email' }); if (!error) { clearInterval(timer); return onDone(); }
         msg.textContent = error.status === 429 ? 'محاولات كتير. استنى خمس دقايق وجرّب تاني.' : error.status ? 'الكود غلط أو مدته خلصت. راجعه أو اطلب كود جديد.' : SAY.net; input.select(); } catch { msg.textContent = SAY.net; }
