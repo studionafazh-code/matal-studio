@@ -11,6 +11,6 @@
 <body>
 <main id="app"></main>
 <noscript><p class="gone">فعّل الجافاسكريبت في المتصفح عشان الصفحة تفتح.</p></noscript>
-<script type="module" src="/card/assets/open-s.js"></script>
+<script defer src="/menu/vendor/qrcode.js"></script><script type="module" src="/card/assets/open-s.js"></script>
 </body>
 </html>

@@ -7,6 +7,6 @@ export async function route() {
   await new Promise(ok => { const l = el('link', { rel: 'stylesheet', href: '/card/assets/card.css', onload: ok, onerror: ok }); document.head.append(l); });
   document.querySelectorAll('link[href$="/menu.css"],link[href$="/matal.css"]').forEach(l => l.remove());
   const main = el('main', { id: 'app' }); document.getElementById('menu').replaceWith(main);
-  if (own) { if (own[1] === 'c') await new Promise(ok => document.head.append(el('script', { src: '/menu/vendor/qrcode.js', onload: ok, onerror: ok }))); return (await import(own[1] === 'c' ? './customer.js' : './till.js')).start(main); }
+  if (own) { await new Promise(ok => document.head.append(el('script', { src: '/menu/vendor/qrcode.js', onload: ok, onerror: ok }))); return (await import(own[1] === 'c' ? './customer.js' : './till.js')).start(main); }
   document.title = 'الصفحة مش موجودة'; main.replaceWith(el('main', { class: 'gone' }, html(MARK), el('h1', {}, 'الصفحة دي مش موجودة'), el('p', {}, 'راجع اللينك، أو ارجع لأول صفحة.'), el('a', { class: 'btn', href: '/card' }, 'ارجع لمطل لويلتي كارد')));
 }

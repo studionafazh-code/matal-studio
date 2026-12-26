@@ -149,11 +149,67 @@ create or replace function public.card_staff_logout(p_gate text, p_session text)
  perform card_private.note(f.shop_id,'out',x.who,f.id) from public.card_sessions x join public.card_staff f on f.id=x.staff_id where x.token_hash=p_session and x.who<>'';
  delete from public.card_sessions where token_hash=p_session; return '{"ok":true}'; end $$;
 
+-- ===== the shop's page: the owner and the cashier open the same one =====
+create or replace function card_private.people(s public.card_shops, p_q text) returns jsonb language plpgsql stable set search_path='' as $$
+declare k text := card_private.key(left(p_q,30)); begin
+ return jsonb_build_object('total',(select count(*) from public.cards where shop_id=s.id and status<>'redeemed'),'list',coalesce((select jsonb_agg(card_private.card_json(x)) from (
+  select c.* from public.cards c where c.shop_id=s.id and c.status<>'redeemed' and case when k ~ '^[0-9]+$' then c.code=k else k='' or position(k in card_private.key(c.name))>0 end
+  order by coalesce(c.last_stamp_at,c.created_at) desc limit 100) x),'[]')); end $$;
+-- add: one stamp more. take: one less. fresh: back to nothing, and a full card counts as a gift handed over
+create or replace function card_private.change(s public.card_shops, c public.cards, p_do text, p_who text, p_staff uuid) returns public.cards language plpgsql set search_path='' as $$
+declare p public.card_programs; was timestamptz := c.last_stamp_at; h text := c.recovery_hash; begin
+ select * into p from public.card_programs where id=c.program_id;
+ if p_do='add' then
+  if c.status<>'active' then raise exception 'complete'; end if;
+  update public.cards set stamps=stamps+1, last_stamp_at=now(), status=case when stamps+1=p.goal then 'complete' else 'active' end where id=c.id returning * into c;
+  insert into public.card_events(shop_id,card_id,staff_id,who,kind,via,prev_stamp_at) values(s.id,c.id,p_staff,p_who,'stamp','code',was);
+ elsif p_do='take' then
+  if c.stamps=0 then raise exception 'bad_request'; end if;
+  update public.cards set stamps=stamps-1, last_stamp_at=null, status='active' where id=c.id returning * into c; perform card_private.note(s.id,'take',p_who,p_staff,c.id);
+ elsif p_do='fresh' and c.status='complete' then
+  update public.cards set status='redeemed', redeemed_at=now(), recovery_hash=null where id=c.id; perform card_private.note(s.id,'reward',p_who,p_staff,c.id,p.reward);
+  c.last_stamp_at := null; c := card_private.add_card(s,h,c.name,c);
+ elsif p_do='fresh' then
+  update public.cards set stamps=0, last_stamp_at=null, program_id=s.program_id where id=c.id returning * into c; perform card_private.note(s.id,'zero',p_who,p_staff,c.id);
+ else raise exception 'bad_request'; end if;
+ return c; end $$;
+-- seconds before this customer can take another stamp from the cashier. One visit is the shop's waiting time, and one visit has a limit.
+-- It follows the customer's number, so a new card after the gift does not start the count again
+create or replace function card_private.wait(c public.cards, s public.card_shops) returns int language sql stable set search_path='' as $$
+ select case when coalesce(sum(case e.kind when 'stamp' then e.count else -1 end),0)<s.max_per_visit then 0
+  else greatest(1,ceil(extract(epoch from min(e.at) filter(where e.kind='stamp')+make_interval(mins=>s.cooldown_minutes)-now())))::int end
+ from public.cards k join public.card_events e on e.card_id=k.id where k.shop_id=s.id and k.code=c.code and (e.kind='stamp' and e.undone_at is null or e.kind='take') and e.at>now()-make_interval(mins=>s.cooldown_minutes) $$;
+
+create or replace function public.card_till_people(p_gate text, p_session text, p_q text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare f public.card_staff; s public.card_shops; begin
+ perform card_private.gate(p_gate); f := card_private.staff(p_session); select * into s from public.card_shops where id=f.shop_id;
+ if not card_private.hit('find:'||f.id,600,'10 minutes') then return jsonb_build_object('error','too_many'); end if;
+ return card_private.people(s,p_q); end $$;
+create or replace function public.card_till_person(p_gate text, p_session text, p_code text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare f public.card_staff; s public.card_shops; c public.cards; begin
+ perform card_private.gate(p_gate); f := card_private.staff(p_session); select * into s from public.card_shops where id=f.shop_id;
+ if not card_private.hit('find:'||f.id,600,'10 minutes') then return jsonb_build_object('error','too_many'); end if;
+ select * into c from public.cards where shop_id=s.id and code=p_code and status<>'redeemed';
+ if c.id is null then return jsonb_build_object('error','no_card'); end if;
+ return jsonb_build_object('card',card_private.card_json(c),'wait',card_private.wait(c,s),'_seed',c.seed); end $$;
+-- p_had is the number the cashier was looking at. If it is not the number now, nothing changes and the new one goes back:
+-- so a tap sent twice after a dropped connection, or two cashiers at once, give one stamp. The gift is not here: it needs the customer's phone
+create or replace function public.card_till_set(p_gate text, p_session text, p_code text, p_do text, p_had int) returns jsonb language plpgsql security definer set search_path='' as $$
+declare f public.card_staff; s public.card_shops; c public.cards; w text; begin
+ perform card_private.gate(p_gate); f := card_private.staff(p_session); w := card_private.who(p_session); select * into s from public.card_shops where id=f.shop_id;
+ if not card_private.hit('set:'||f.id,300,'10 minutes') then return jsonb_build_object('error','too_many'); end if;
+ select * into c from public.cards where shop_id=s.id and code=p_code and status<>'redeemed' for update;
+ if c.id is null then return jsonb_build_object('error','no_card'); end if;
+ if c.stamps is distinct from p_had then return jsonb_build_object('card',card_private.card_json(c),'wait',card_private.wait(c,s),'changed',true); end if;
+ if p_do='fresh' and c.status='complete' then raise exception 'need_live'; end if;
+ if p_do='add' and c.status='active' and card_private.wait(c,s)>0 then raise exception 'cooldown'; end if;
+ c := card_private.change(s,c,p_do,w,f.id);
+ return jsonb_build_object('card',card_private.card_json(c),'wait',card_private.wait(c,s),'_room',c.recovery_hash); end $$;
+
 -- one open ticket for a card: a newer one, here or at another till, ends it
 create or replace function card_private.ticket(k public.card_codes, c public.cards, s public.card_shops) returns jsonb language plpgsql set search_path='' as $$ begin
  update public.card_codes set spent_at=now() where card_id=c.id and id<>k.id and used_at is not null and spent_at is null;
- return jsonb_build_object('ticket',k.id,'live',k.live,'card',card_private.card_json(c),'max',least(s.max_per_visit,(select goal from public.card_programs where id=c.program_id)-c.stamps),'_room',c.recovery_hash,
-  'wait',case when c.status='active' and c.last_stamp_at is not null then greatest(0,ceil(extract(epoch from c.last_stamp_at+make_interval(mins=>s.cooldown_minutes)-now())))::int else 0 end); end $$;
+ return jsonb_build_object('ticket',k.id,'card',card_private.card_json(c),'wait',card_private.wait(c,s),'_room',c.recovery_hash); end $$;
 
 -- the scan burns the code. Whoever burns it holds the only ticket for one action on this card
 create or replace function public.card_scan(p_gate text, p_session text, p_qr_hash text, p_num text) returns jsonb language plpgsql security definer set search_path='' as $$
@@ -173,25 +229,6 @@ declare f public.card_staff; s public.card_shops; c public.cards; k public.card_
  delete from public.card_codes where card_id=c.id and used_at is null; -- any other picture of this card dies with it
  return card_private.ticket(k,c,s); end $$;
 
--- the cashier's list: by the customer's number or by name, this shop's cards only
-create or replace function public.card_find(p_gate text, p_session text, p_q text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare f public.card_staff; k text := card_private.key(left(p_q,30)); begin
- perform card_private.gate(p_gate); f := card_private.staff(p_session);
- if not card_private.hit('find:'||f.id,300,'10 minutes') then return jsonb_build_object('error','too_many'); end if;
- if length(k)=1 then return '{"list":[]}'; end if;
- return jsonb_build_object('list',coalesce((select jsonb_agg(card_private.card_json(x)) from (
-  select c.* from public.cards c where c.shop_id=f.shop_id and c.status<>'redeemed' and case when k ~ '^[0-9]+$' then c.code=k else position(k in card_private.key(c.name))>0 end
-  order by position(k in card_private.key(c.name)), coalesce(c.last_stamp_at,c.created_at) desc limit case when k='' then 20 else 8 end) x),'[]')); end $$;
--- opens a card from the list. Good for a stamp. The gift still needs the customer's phone
-create or replace function public.card_pick(p_gate text, p_session text, p_code text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare f public.card_staff; s public.card_shops; c public.cards; k public.card_codes; begin
- perform card_private.gate(p_gate); f := card_private.staff(p_session);
- if not card_private.hit('find:'||f.id,300,'10 minutes') then return jsonb_build_object('error','too_many'); end if;
- select * into s from public.card_shops where id=f.shop_id;
- select * into c from public.cards where shop_id=f.shop_id and code=p_code and status<>'redeemed' for update;
- if c.id is null then return jsonb_build_object('error','no_card'); end if;
- insert into public.card_codes(shop_id,card_id,qr_hash,num,live,expires_at,used_at,used_by) values(c.shop_id,c.id,encode(extensions.gen_random_bytes(32),'hex'),'',false,now(),now(),f.id) returning * into k;
- return card_private.ticket(k,c,s); end $$;
 -- the cashier starts a card for a customer by name, then hands over its private link
 create or replace function public.card_new(p_gate text, p_session text, p_hash text, p_name text, p_seed uuid default null) returns jsonb language plpgsql security definer set search_path='' as $$
 declare f public.card_staff; s public.card_shops; c public.cards; w text; n text := left(card_private.clean(p_name),30); begin
@@ -207,21 +244,6 @@ create or replace function card_private.spend(p_staff uuid, p_ticket uuid, out c
  if card is null then select result into done from public.card_codes where id=p_ticket and used_by=p_staff; -- the same tap sent again after a dropped connection
   if done is null then raise exception 'ticket_old'; end if; end if; end $$;
 
-create or replace function public.card_stamp(p_gate text, p_session text, p_ticket uuid, p_count int) returns jsonb language plpgsql security definer set search_path='' as $$
-declare f public.card_staff; s public.card_shops; c public.cards; was timestamptz; cid uuid; r jsonb; e bigint; w text; begin
- perform card_private.gate(p_gate); f := card_private.staff(p_session); w := card_private.who(p_session);
- select * into s from public.card_shops where card_shops.id=f.shop_id;
- if p_count is null or p_count<1 or p_count>s.max_per_visit then raise exception 'too_much'; end if;
- select x.card,x.done into cid,r from card_private.spend(f.id,p_ticket) x; if r is not null then return r; end if;
- select last_stamp_at into was from public.cards where cards.id=cid and shop_id=f.shop_id for update;
- update public.cards t set stamps=t.stamps+p_count, last_stamp_at=now(), status=case when t.stamps+p_count=p.goal then 'complete' else 'active' end
-  from public.card_programs p where t.id=cid and t.shop_id=f.shop_id and p.id=t.program_id and t.status='active' and t.stamps+p_count<=p.goal
-  and (t.last_stamp_at is null or t.last_stamp_at<=now()-make_interval(mins=>s.cooldown_minutes)) returning t.* into c;
- if c.id is null then select * into c from public.cards where cards.id=cid;
-  raise exception '%', case when c.status<>'active' then 'complete' when c.last_stamp_at>now()-make_interval(mins=>s.cooldown_minutes) then 'cooldown' else 'too_much' end; end if;
- insert into public.card_events(shop_id,card_id,staff_id,who,kind,count,via,prev_stamp_at) values(f.shop_id,c.id,f.id,w,'stamp',p_count,case when (select live from public.card_codes where card_codes.id=p_ticket) then 'live' else 'code' end,was) returning card_events.id into e;
- r := jsonb_build_object('event',e,'card',card_private.card_json(c),'undo_seconds',card_private.cfg('undo_minutes')*60,'_room',c.recovery_hash);
- update public.card_codes set result=r where card_codes.id=p_ticket; return r; end $$;
 
 create or replace function public.card_redeem(p_gate text, p_session text, p_ticket uuid) returns jsonb language plpgsql security definer set search_path='' as $$
 declare f public.card_staff; s public.card_shops; c public.cards; n public.cards; h text; cid uuid; r jsonb; w text; begin
@@ -235,7 +257,7 @@ declare f public.card_staff; s public.card_shops; c public.cards; n public.cards
  perform card_private.note(f.shop_id,'reward',w,f.id,c.id,(select reward from public.card_programs where card_programs.id=c.program_id));
  -- the next card starts by itself, on today's terms, under the same private link
  select * into s from public.card_shops where card_shops.id=c.shop_id; n := card_private.add_card(s,h,c.name,c);
- r := jsonb_build_object('reward',(select reward from public.card_programs where card_programs.id=c.program_id),'card',card_private.card_json(n),'_room',h);
+ r := jsonb_build_object('reward',(select reward from public.card_programs where card_programs.id=c.program_id),'card',card_private.card_json(n),'wait',card_private.wait(n,s),'_room',h);
  update public.card_codes set result=r where card_codes.id=p_ticket; return r; end $$;
 
 create or replace function card_private.undo(p_event bigint, p_shop uuid, p_staff uuid, p_who text) returns jsonb language plpgsql set search_path='' as $$
@@ -248,8 +270,6 @@ declare e public.card_events; c public.cards; begin -- p_staff empty = the owner
  if c.id is null then raise exception 'undo_gift'; end if;
  insert into public.card_events(shop_id,card_id,staff_id,who,kind,count,ref) values(p_shop,c.id,p_staff,p_who,'undo',e.count,e.id);
  return jsonb_build_object('card',card_private.card_json(c),'_room',c.recovery_hash); end $$;
-create or replace function public.card_undo(p_gate text, p_session text, p_event bigint) returns jsonb language plpgsql security definer set search_path='' as $$
-declare f public.card_staff; begin perform card_private.gate(p_gate); f := card_private.staff(p_session); return card_private.undo(p_event,f.shop_id,f.id,card_private.who(p_session)); end $$;
 
 -- ===== owner =====
 create or replace function card_private.me() returns uuid language plpgsql stable security definer set search_path='' as $$
@@ -275,23 +295,22 @@ create or replace function card_private.board(s public.card_shops) returns jsonb
   'near',(select count(*) from public.cards c join public.card_programs p on p.id=c.program_id where c.shop_id=s.id and c.status='active' and c.stamps=p.goal-1),
   'ready',(select count(*) from public.cards c where c.shop_id=s.id and c.status='complete'),
   'events',coalesce((select jsonb_agg(card_private.event_json(e) order by e.id desc) from (select * from public.card_events where shop_id=s.id and kind in ('stamp','undo','reward') order by id desc limit 10) e),'[]')) $$;
-create or replace function card_private.shop_full(s public.card_shops) returns jsonb language sql stable set search_path='' as $$
+-- the cashier's number, for its owner's eyes. The same secret and the same seed always give the same six digits
+create or replace function card_private.pin(p_seed uuid, p_gate text) returns text language sql immutable set search_path='' as $$
+ select lpad(((('x'||left(encode(extensions.hmac('pin:'||p_seed,p_gate,'sha256'),'hex'),12))::bit(48)::bigint) % 1000000)::text,6,'0') $$;
+create or replace function card_private.shop_full(s public.card_shops, p_gate text) returns jsonb language sql stable set search_path='' as $$
  select card_private.shop_json(s)||jsonb_build_object('id',s.id,'status',s.status,'cooldown',s.cooldown_minutes,'max',s.max_per_visit,'goal',p.goal,'reward',p.reward,'board',card_private.board(s),
-  'staff',coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'status',f.status) order by f.created_at) from public.card_staff f where f.shop_id=s.id),'[]'))
+  'staff',coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'status',f.status,'pin',card_private.pin(f.pin_seed,p_gate)) order by f.created_at) from public.card_staff f where f.shop_id=s.id),'[]'))
  from public.card_programs p where p.id=s.program_id $$;
 
 create or replace function public.card_owner(p_gate text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid; begin perform card_private.gate(p_gate); u := card_private.me();
  return jsonb_build_object('email',(select lower(email) from auth.users where id=u),'admin',card_private.is_admin(),
   'can_create',(select count(*) from public.card_shops where owner_id=u)<card_private.cfg('max_shops'),
-  'shops',coalesce((select jsonb_agg(card_private.shop_full(s) order by s.created_at) from public.card_shops s where owner_id=u),'[]')); end $$;
+  'shops',coalesce((select jsonb_agg(card_private.shop_full(s,p_gate) order by s.created_at) from public.card_shops s where owner_id=u),'[]')); end $$;
 -- the owner's own list of customers, and one customer at a time
-create or replace function public.card_people(p_gate text, p_shop uuid, p_q text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare s public.card_shops; k text := card_private.key(left(p_q,30)); begin
- perform card_private.gate(p_gate); s := card_private.mine(p_shop);
- return jsonb_build_object('total',(select count(*) from public.cards where shop_id=s.id and status<>'redeemed'),'list',coalesce((select jsonb_agg(card_private.card_json(x)) from (
-  select c.* from public.cards c where c.shop_id=s.id and c.status<>'redeemed' and case when k ~ '^[0-9]+$' then c.code=k else k='' or position(k in card_private.key(c.name))>0 end
-  order by coalesce(c.last_stamp_at,c.created_at) desc limit 100) x),'[]')); end $$;
+create or replace function public.card_people(p_gate text, p_shop uuid, p_q text) returns jsonb language plpgsql security definer set search_path='' as $$ begin
+ perform card_private.gate(p_gate); return card_private.people(card_private.mine(p_shop),p_q); end $$;
 create or replace function public.card_person(p_gate text, p_shop uuid, p_code text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare s public.card_shops; c public.cards; begin
  perform card_private.gate(p_gate); s := card_private.mine(p_shop);
@@ -305,26 +324,12 @@ declare s public.card_shops; c public.cards; n text := left(card_private.clean(p
  if not card_private.hit('open:'||s.id,1000,'1 day') then return jsonb_build_object('error','too_many'); end if;
  c := card_private.add_card(s,p_hash,n,null,p_seed); perform card_private.note(s.id,'new','صاحب المحل',null,c.id);
  return jsonb_build_object('card',card_private.card_json(c),'_seed',c.seed); end $$;
--- add: one stamp more. take: one less. fresh: back to nothing, and a full card counts as a gift handed over
 create or replace function public.card_person_set(p_gate text, p_shop uuid, p_code text, p_do text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare s public.card_shops; c public.cards; p public.card_programs; was timestamptz; h text; o text := 'صاحب المحل'; begin
+declare s public.card_shops; c public.cards; begin
  perform card_private.gate(p_gate); s := card_private.mine(p_shop);
  select * into c from public.cards where shop_id=s.id and code=p_code and status<>'redeemed' for update;
  if c.id is null then return jsonb_build_object('error','no_card'); end if;
- select * into p from public.card_programs where id=c.program_id; was := c.last_stamp_at; h := c.recovery_hash;
- if p_do='add' then
-  if c.status<>'active' then raise exception 'complete'; end if;
-  update public.cards set stamps=stamps+1, last_stamp_at=now(), status=case when stamps+1=p.goal then 'complete' else 'active' end where id=c.id returning * into c;
-  insert into public.card_events(shop_id,card_id,who,kind,via,prev_stamp_at) values(s.id,c.id,o,'stamp','code',was);
- elsif p_do='take' then
-  if c.stamps=0 then raise exception 'bad_request'; end if;
-  update public.cards set stamps=stamps-1, last_stamp_at=null, status='active' where id=c.id returning * into c; perform card_private.note(s.id,'take',o,null,c.id);
- elsif p_do='fresh' and c.status='complete' then
-  update public.cards set status='redeemed', redeemed_at=now(), recovery_hash=null where id=c.id; perform card_private.note(s.id,'reward',o,null,c.id,p.reward);
-  c.last_stamp_at := null; c := card_private.add_card(s,h,c.name,c);
- elsif p_do='fresh' then
-  update public.cards set stamps=0, last_stamp_at=null, program_id=s.program_id where id=c.id returning * into c; perform card_private.note(s.id,'zero',o,null,c.id);
- else raise exception 'bad_request'; end if;
+ c := card_private.change(s,c,p_do,'صاحب المحل',null);
  return jsonb_build_object('card',card_private.card_json(c),'_seed',c.seed,'_room',c.recovery_hash); end $$;
 
 -- the whole log of one shop, for its owner only. Forty lines at a time, newest first
@@ -340,13 +345,11 @@ create or replace function public.card_slug_free(p_gate text, p_slug text) retur
  return p_slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and length(p_slug) between 3 and 32 and p_slug <> all(array['demo','admin','app','api','card','cards','menu','matal','matal-studio','login','www','test','support','help'])
   and not exists(select 1 from public.card_shops where slug=p_slug); end $$;
 
-create or replace function card_private.add_staff(p_shop uuid) returns jsonb language plpgsql set search_path='' as $$
-declare f public.card_staff; pin text := card_private.digits6(); begin
- insert into public.card_staff(shop_id,name,name_key,pin_hash) values(p_shop,'الكاشير',card_private.key('الكاشير'),extensions.crypt(pin,extensions.gen_salt('bf',8))) returning * into f;
- return jsonb_build_object('id',f.id,'status',f.status,'pin',pin); end $$; -- the number is shown once and never stored
+create or replace function card_private.add_staff(p_shop uuid, p_gate text) returns void language sql set search_path='' as $$
+ insert into public.card_staff(shop_id,name,name_key,pin_seed,pin_hash) select p_shop,'الكاشير',card_private.key('الكاشير'),x,extensions.crypt(card_private.pin(x,p_gate),extensions.gen_salt('bf',8)) from gen_random_uuid() x $$;
 
 create or replace function public.card_create(p_gate text, d jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
-declare u uuid; s public.card_shops; p public.card_programs; f jsonb; n text := card_private.clean(d->>'name'); r text := card_private.clean(d->>'reward'); begin
+declare u uuid; s public.card_shops; p public.card_programs; n text := card_private.clean(d->>'name'); r text := card_private.clean(d->>'reward'); begin
  perform card_private.gate(p_gate); u := card_private.me();
  perform pg_advisory_xact_lock(hashtextextended('card:create:'||u,0));
  if (select count(*) from public.card_shops where owner_id=u)>=card_private.cfg('max_shops') then raise exception 'shops_full'; end if;
@@ -359,8 +362,8 @@ declare u uuid; s public.card_shops; p public.card_programs; f jsonb; n text := 
   insert into public.card_programs(shop_id,version,goal,reward) values(s.id,1,(d->>'goal')::int,r) returning * into p;
  exception when unique_violation then raise exception 'slug_taken'; when check_violation or not_null_violation or invalid_text_representation then raise exception 'bad_request'; end;
  update public.card_shops set program_id=p.id where id=s.id returning * into s;
- f := card_private.add_staff(s.id); perform card_private.note(s.id,'shop','صاحب المحل');
- return jsonb_build_object('shop',card_private.shop_full(s),'staff',f); end $$;
+ perform card_private.add_staff(s.id,p_gate); perform card_private.note(s.id,'shop','صاحب المحل');
+ return jsonb_build_object('shop',card_private.shop_full(s,p_gate)); end $$;
 
 create or replace function public.card_save(p_gate text, p_shop uuid, d jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare s public.card_shops; o public.card_shops; p public.card_programs; x text[] := '{}'; n text := card_private.clean(d->>'name'); r text := card_private.clean(d->>'reward'); begin
@@ -382,27 +385,27 @@ declare s public.card_shops; o public.card_shops; p public.card_programs; x text
  if o.cooldown_minutes<>s.cooldown_minutes then x := x||('الوقت بين الختمين بقى '||s.cooldown_minutes||' دقيقة')::text; end if;
  if o.max_per_visit<>s.max_per_visit then x := x||('أقصى أختام في المرة بقى '||s.max_per_visit)::text; end if;
  if x<>'{}' then perform card_private.note(s.id,'edit','صاحب المحل',null,null,array_to_string(x,'، ')); end if;
- return jsonb_build_object('shop',card_private.shop_full(s)); end $$;
+ return jsonb_build_object('shop',card_private.shop_full(s,p_gate)); end $$;
 
 create or replace function public.card_pause(p_gate text, p_shop uuid, p_on boolean) returns jsonb language plpgsql security definer set search_path='' as $$
 declare s public.card_shops; begin perform card_private.gate(p_gate); s := card_private.mine(p_shop);
  update public.card_shops set status=case when p_on then 'paused' else 'active' end, updated_at=now() where id=s.id and status<>'suspended' returning * into s;
  if s.id is null then raise exception 'suspended'; end if;
  perform card_private.note(s.id,case when p_on then 'pause' else 'resume' end,'صاحب المحل');
- return jsonb_build_object('shop',card_private.shop_full(s)); end $$;
+ return jsonb_build_object('shop',card_private.shop_full(s,p_gate)); end $$;
 -- stop, start again, or give a new number. All three end the open sessions
 create or replace function public.card_staff_set(p_gate text, p_shop uuid, p_staff uuid, p_do text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare s public.card_shops; f public.card_staff; pin text; begin
+declare s public.card_shops; f public.card_staff; x uuid; begin
  perform card_private.gate(p_gate); s := card_private.mine(p_shop);
  if p_do not in ('stop','start','pin') then raise exception 'bad_request'; end if;
- if p_do='pin' then pin := card_private.digits6(); end if;
+ if p_do='pin' then x := gen_random_uuid(); end if;
  update public.card_staff set status=case p_do when 'stop' then 'stopped' when 'start' then 'active' else status end,
-  pin_hash=case when pin is null then pin_hash else extensions.crypt(pin,extensions.gen_salt('bf',8)) end where id=p_staff and shop_id=s.id returning * into f;
+  pin_seed=coalesce(x,pin_seed), pin_hash=case when x is null then pin_hash else extensions.crypt(card_private.pin(x,p_gate),extensions.gen_salt('bf',8)) end where id=p_staff and shop_id=s.id returning * into f;
  if f.id is null then raise exception 'not_yours'; end if;
  if p_do<>'start' then delete from public.card_sessions where staff_id=f.id; end if;
  perform card_private.note(s.id,case p_do when 'pin' then 'code' else p_do end,'صاحب المحل');
  if p_do='pin' then delete from public.card_limits where key like 'pin:'||s.id||'%'; end if;
- return jsonb_build_object('staff',jsonb_strip_nulls(jsonb_build_object('id',f.id,'status',f.status,'pin',pin)),'_out',case when p_do<>'start' then f.id end); end $$;
+ return jsonb_build_object('staff',jsonb_build_object('id',f.id,'status',f.status,'pin',card_private.pin(f.pin_seed,p_gate)),'_out',case when p_do<>'start' then f.id end); end $$;
 create or replace function public.card_owner_undo(p_gate text, p_shop uuid, p_event bigint) returns jsonb language plpgsql security definer set search_path='' as $$
 declare s public.card_shops; begin perform card_private.gate(p_gate); s := card_private.mine(p_shop); return card_private.undo(p_event,s.id,null,'صاحب المحل')||jsonb_build_object('board',card_private.board(s)); end $$;
 

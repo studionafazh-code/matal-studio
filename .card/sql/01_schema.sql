@@ -37,6 +37,7 @@ create table public.card_staff (
  shop_id uuid not null references public.card_shops(id) on delete cascade,
  name text not null check (length(name) between 2 and 20), name_key text not null,
  pin_hash text not null, status text not null default 'active' check (status in ('active','stopped')),
+ pin_seed uuid, -- the owner can always see the number: it is made from this and the server's own secret, never kept as it is
  created_at timestamptz not null default now(), unique(shop_id, name_key));
 
 create table public.cards (
