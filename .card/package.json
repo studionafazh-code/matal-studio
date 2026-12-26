@@ -1,0 +1,3 @@
+{ "name": "matal-card", "private": true, "type": "module",
+  "scripts": { "test:db": "test/reset-local.sh && node --test test/db.test.mjs" },
+  "devDependencies": { "jsqr": "1.4.0", "pg": "^8.13.0", "wrangler": "^4.0.0" } }
