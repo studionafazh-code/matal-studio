@@ -12,7 +12,7 @@ export const hasSession = () => { try { return !!JSON.parse(localStorage[AUTH] |
 export async function bearer() { const { data } = await (await db()).auth.getSession(); return data.session ? 'Bearer ' + data.session.access_token : ''; }
 
 const SAY = { bad_email: 'الإيميل ناقص حاجة، راجعه.', bad_domain: 'الدومين ده مش بيستقبل إيميلات، راجع الجزء اللي بعد @.', disposable: 'الإيميلات المؤقتة مش مقبولة. اكتب إيميلك الحقيقي.', too_many: 'طلبت أكواد كتير. جرّب تاني بعد ساعة.',
-  busy: 'الأكواد خلصت النهارده. العيب مش من إيميلك، جرّب بكرة.', mail_down: 'الكود ما اتبعتش، والعيب من عندنا. جرّب تاني بعد شوية.', banned: 'الحساب ده موقوف. كلّم مطل ستوديو.', expired: 'الصفحة مفتوحة من فترة. دوس ابعت الكود تاني.', net: 'مفيش إنترنت. وصّل النت وجرّب تاني.' };
+  day_full: 'الإيميل ده خد 10 أكواد النهارده. جرّب تاني بكرة.', no_codes: 'الأكواد خلصت النهارده. العيب مش من إيميلك، جرّب بكرة.', busy: 'السيرفر مشغول. جرّب تاني كمان شوية.', mail_down: 'الكود ما اتبعتش، والعيب من عندنا. جرّب تاني بعد شوية.', banned: 'الحساب ده موقوف. كلّم مطل ستوديو.', expired: 'الصفحة مفتوحة من فترة. دوس ابعت الكود تاني.', net: 'مفيش إنترنت. وصّل النت وجرّب تاني.' };
 // a small sum the browser solves before a mail goes out: nothing for a person, expensive for a robot
 async function solve(email) {
   const c = await fetch(API + '/api/challenge').then(r => r.json()), enc = new TextEncoder(), at = Date.now();

@@ -4,7 +4,7 @@ revoke all on schema card_private from public;
 
 create table card_private.config (key text primary key, value text not null);
 insert into card_private.config values
- ('max_shops','3'),('code_seconds','60'),('code_grace','60'),('ticket_seconds','180'),('undo_minutes','5'),('staff_hours','12'),('max_staff','12');
+ ('max_shops','3'),('code_seconds','60'),('code_grace','60'),('ticket_seconds','180'),('undo_minutes','5'),('staff_hours','12'),('max_staff','12'),('mail_per_day','10'),('mail_all_day','300');
 create table card_private.admins (email text primary key);
 
 create table public.card_shops (

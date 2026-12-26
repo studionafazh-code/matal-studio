@@ -67,7 +67,7 @@ async function sendCode(b, req, env) {
   if (parseInt((await sha(`${b.ts}:${email}:${b.nonce}`)).slice(0, 8), 16) >>> (32 - BITS)) throw new Bad('expired');
   const r = await fetch(`${env.SUPABASE_URL}/functions/v1/card-send-code`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-gate': env.GATE_SECRET }, body: JSON.stringify({ email, ip: await visitor(req, env) }) });
   const d = await r.json().catch(() => ({ error: 'server' }));
-  if (d.error === 'server') throw new Bad('mail_down', 503);
+  if (d.error === 'server' || !d.ok && !d.error) throw new Bad('mail_down', 503);
   return json(d, r.status);
 }
 

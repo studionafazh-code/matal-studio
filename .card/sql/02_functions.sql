@@ -309,21 +309,19 @@ create or replace function public.card_backup(p_gate text) returns jsonb languag
  return jsonb_build_object('at',now(),'card_shops',(select coalesce(jsonb_agg(t),'[]') from public.card_shops t),'card_programs',(select coalesce(jsonb_agg(t),'[]') from public.card_programs t),
   'card_staff',(select coalesce(jsonb_agg(t),'[]') from public.card_staff t),'cards',(select coalesce(jsonb_agg(t),'[]') from public.cards t),'card_events',(select coalesce(jsonb_agg(t order by t.id),'[]') from public.card_events t)); end $$;
 
--- sign-in codes. Counted together with the menu's, because the same mailbox sends both
+-- sign-in codes: ten a day for each email, no limit for the studio's own. Counted apart from the menu's, so neither side uses up the other's
 create or replace function public.card_otp_gate(p_gate text, p_email text, p_ip text) returns jsonb language plpgsql security definer set search_path='' as $$
-declare c text := private.canon(p_email); last timestamptz; known boolean; total int; news int; begin
+declare c text := private.canon(p_email); k text := 'mail:'||private.canon(p_email); last timestamptz; begin
  perform card_private.gate(p_gate);
  if exists(select 1 from private.blocks where canonical_email=c) then return jsonb_build_object('error','banned'); end if;
- perform pg_advisory_xact_lock(hashtext('otp')); -- the menu takes the same lock
- known := exists(select 1 from public.restaurants where canonical_email=c) or exists(select 1 from public.card_shops s join auth.users u on u.id=s.owner_id where private.canon(u.email)=c)
-  or exists(select 1 from card_private.admins where email=lower(trim(p_email)));
- select max(created_at) into last from private.otp_requests where canonical_email=c and kind<>'note';
+ if exists(select 1 from card_private.admins where private.canon(email)=c) then return jsonb_build_object('ok',true,'sender',(select value from private.config where key='mail_user')); end if;
+ perform pg_advisory_xact_lock(hashtext('card:mail'));
+ select max(at) into last from public.card_limits where key=k;
  if last>now()-interval '60 seconds' then return jsonb_build_object('error','wait','seconds',ceil(60-extract(epoch from now()-last))); end if;
- if (select count(*) from private.otp_requests where canonical_email=c and kind<>'note' and created_at>now()-interval '1 hour')>=5
- or (select count(*) from private.otp_requests where ip=p_ip and created_at>now()-interval '1 hour')>=15 then return jsonb_build_object('error','too_many'); end if;
- select count(*),count(*) filter (where kind='fresh') into total,news from private.otp_requests where created_at>now()-interval '1 day';
- if total>=private.cfg('daily_email_cap') or (not known and news>=private.cfg('daily_new_email_cap')) then return jsonb_build_object('error','busy'); end if;
- insert into private.otp_requests(canonical_email,ip,kind) values(c,p_ip,case when known then 'known' else 'fresh' end);
+ if card_private.full(k,card_private.cfg('mail_per_day'),'1 day') then return jsonb_build_object('error','day_full'); end if;
+ if card_private.full('mailip:'||p_ip,30,'1 hour') then return jsonb_build_object('error','too_many'); end if;
+ if card_private.full('mail',card_private.cfg('mail_all_day'),'1 day') then return jsonb_build_object('error','no_codes'); end if;
+ insert into public.card_limits(key) values(k),('mailip:'||p_ip),('mail');
  return jsonb_build_object('ok',true,'sender',(select value from private.config where key='mail_user')); end $$;
 
 -- nobody runs anything by default; the server's role runs the public ones, and each asks for the gate

@@ -96,7 +96,9 @@ test('حد المحاولات: دخول الكاشير، والرقم، وفتح
   const got = []; for (let i = 0; i < 13; i++) got.push((await call('card_scan', [G, s.ses, null, 'x'])).error); assert.deepEqual([got[11], got[12]], ['code_old', 'too_many']);
   const o = []; for (let i = 0; i < 41; i++) o.push((await call('card_open', [G, 'wifi', s.slug, rnd()])).error); assert.deepEqual([o[39], o[40]], [undefined, 'too_many']);
   assert.equal((await call('card_otp_gate', [G, 'a@b.com', 'z'])).ok, true); assert.equal((await call('card_otp_gate', [G, 'a@b.com', 'z'])).error, 'wait');
-  for (let i = 0; i < 25; i++) await call('card_otp_gate', [G, `f${i}@b.com`, 'z' + i]); assert.equal((await call('card_otp_gate', [G, 'new@b.com', 'y'])).error, 'busy');
+const old = () => q("update public.card_limits set at=at-interval '2 minutes' where key like 'mail%'");
+  for (let i = 0; i < 9; i++) { await old(); assert.equal((await call('card_otp_gate', [G, 'a@b.com', 'z'])).ok, true, String(i)); } await old(); assert.equal((await call('card_otp_gate', [G, 'a@b.com', 'z'])).error, 'day_full'); assert.equal((await call('card_otp_gate', [G, 'other@b.com', 'z'])).ok, true);
+  await q("insert into card_private.admins values('boss@gmail.com') on conflict do nothing"); for (let i = 0; i < 60; i++) assert.equal((await call('card_otp_gate', [G, 'boss@gmail.com', 'z'])).ok, true);
 });
 test('إعادة إرسال نفس الختم بعد قطع النت ماتختمش مرتين', async () => {
   const s = await shop(), h = await card(s), t = await scan(s, h), r = await Promise.all([1, 2, 3].map(() => call('card_stamp', [G, s.ses, t.ticket, 1])));
