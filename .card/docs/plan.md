@@ -66,3 +66,9 @@
 - **"نوع المحل" ظاهر في أول شاشة**، وشكل الكارت يتغير معاه (طلب صاحب الموقع).
 - المحفظة: كل القرارات والخطوات في `wallet.md`. ملفاتها: `sql/04_wallet.sql`، `server/src/{wallet,pass,google}.js`، `build-wallet.mjs`، `test/wallet.test.mjs`.
 - الاختبارات: `sh test/up.sh` ثم `e2e` و`wallet` و`api` بالترتيب ده واحد ورا التاني (اختبار النسخة الاحتياطية في `api` محتاج كروت من اللي قبله). `db` على قاعدة لوحدها: `DB=card_db sh test/reset-local.sh && DB=card_db node --test test/db.test.mjs`.
+
+## اللي واقف (2026-12-27)
+قاعدة التجربة محتاجة موافقة صاحب الحساب على رسالة Supabase وهو موجود. بعد الموافقة بالترتيب:
+1. `alter table public.restaurants add column if not exists owner_id uuid, add column if not exists name text, add column if not exists created_at timestamptz default now();` ثم `sql/03_simple.sql` ثم `sql/04_wallet.sql` (قاعدة التجربة بس).
+2. `node build-trial.mjs && wrangler deploy -c server/wrangler.jsonc --env trial`. المحفظة بتفضل مقفولة (`WALLETS` فاضية) لحد الشهادة الحقيقية: الشهادة التجريبية الآيفون بيرفضها.
+3. تجربة المنيو (`.menu/server`، اسمه `matal-menu-trial`) محتاجة كمان جداول المنيو على قاعدة تجربة، و`AI_KEYS` من صاحب الموقع.
