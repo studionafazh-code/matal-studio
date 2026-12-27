@@ -26,6 +26,8 @@ do $$ declare t text; begin
 
 -- what changed is only written down here, in the same step as the stamp. Sending it is the server's work, later. If this fails, the stamp still counts
 create or replace function card_private.wallet_queue(p_shop uuid, p_seed uuid) returns void language plpgsql set search_path='' as $$ begin
+ -- everywhere in this file: wallets first, in the order of their numbers, then their jobs. So two at the same moment never lock each other out
+ perform 1 from public.card_wallets where shop_id=p_shop and (p_seed is null or seed=p_seed) and status<>'off' order by id for update;
  with w as (update public.card_wallets set updated_at=clock_timestamp() where shop_id=p_shop and (p_seed is null or seed=p_seed) and status<>'off' returning id)
  insert into public.card_wallet_jobs(wallet_id) select id from w order by id
   on conflict (wallet_id) do update set ver=public.card_wallet_jobs.ver+1, tries=0, due_at=now();
@@ -34,13 +36,14 @@ create or replace function card_private.wallet_card() returns trigger language p
  if new.seed is not null then perform card_private.wallet_queue(new.shop_id,new.seed); end if; return null; end $$;
 create or replace function card_private.wallet_shop() returns trigger language plpgsql security definer set search_path='' as $$ begin
  perform card_private.wallet_queue(new.id,null); return null; end $$;
+-- they run last, when the stamp already holds everything it needs. Earlier than that, a stamp and a change of the shop's colour could lock each other out
 drop trigger if exists wallet_card_new on public.cards;
-create trigger wallet_card_new after insert on public.cards for each row when (new.round>1) execute function card_private.wallet_card();
+create constraint trigger wallet_card_new after insert on public.cards deferrable initially deferred for each row when (new.round>1) execute function card_private.wallet_card();
 drop trigger if exists wallet_card on public.cards;
-create trigger wallet_card after update on public.cards for each row
+create constraint trigger wallet_card after update on public.cards deferrable initially deferred for each row
  when ((old.stamps,old.status,old.name,old.program_id) is distinct from (new.stamps,new.status,new.name,new.program_id)) execute function card_private.wallet_card();
 drop trigger if exists wallet_shop on public.card_shops;
-create trigger wallet_shop after update on public.card_shops for each row
+create constraint trigger wallet_shop after update on public.card_shops deferrable initially deferred for each row
  when ((old.name,old.kind,old.color,old.stamp,old.logo,old.status) is distinct from (new.name,new.kind,new.color,new.stamp,new.logo,new.status)) execute function card_private.wallet_shop();
 
 create or replace function card_private.wallet_json(w public.card_wallets) returns jsonb language sql stable set search_path='' as $$
@@ -86,10 +89,11 @@ create or replace function public.card_wallet_list(p_gate text, p_device text, p
 
 -- the queue. Taking hides a job for a minute, so a server that dies half way gives it back. Tags are handed out one batch at a time, so no phone can skip one
 create or replace function public.card_wallet_take(p_gate text, p_n int) returns jsonb language plpgsql security definer set search_path='' as $$
-declare r jsonb; begin
+declare r jsonb; ids uuid[]; begin
  perform card_private.gate(p_gate); perform pg_advisory_xact_lock(hashtext('card:wallet:take'));
- with j as (select wallet_id from public.card_wallet_jobs where due_at<=now() order by due_at limit least(p_n,20) for update skip locked),
-  t as (update public.card_wallet_jobs x set tries=x.tries+1, due_at=now()+interval '1 minute' from j where x.wallet_id=j.wallet_id returning x.wallet_id,x.ver,x.tries),
+ select array_agg(wallet_id) into ids from (select wallet_id from public.card_wallet_jobs where due_at<=now() order by due_at limit least(p_n,20)) j;
+ perform 1 from public.card_wallets where id=any(ids) order by id for update;
+ with t as (update public.card_wallet_jobs set tries=tries+1, due_at=now()+interval '1 minute' where wallet_id=any(ids) returning wallet_id,ver,tries),
   w as (update public.card_wallets x set tag=nextval('card_private.wallet_tag') from t where x.id=t.wallet_id returning x.*)
  select coalesce(jsonb_agg(card_private.wallet_json(w)||jsonb_build_object('ver',t.ver,'tries',t.tries,'loud',(select count(*) from unnest(w.notes) n where n>now()-interval '24 hours')<3,
   'push',(select coalesce(jsonb_agg(d.push_token),'[]') from public.card_wallet_devices d where d.wallet_id=w.id))),'[]') into r from w join t on t.wallet_id=w.id; return r; end $$;
@@ -97,7 +101,8 @@ declare r jsonb; begin
 create or replace function public.card_wallet_done(p_gate text, p_all jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare x jsonb; j public.card_wallet_jobs; begin
  perform card_private.gate(p_gate);
- for x in select * from jsonb_array_elements(p_all) loop
+ for x in select e from jsonb_array_elements(p_all) e order by e->>'id' loop
+  perform 1 from public.card_wallets where id=(x->>'id')::uuid for update;
   delete from public.card_wallet_devices where wallet_id=(x->>'id')::uuid and push_token in (select jsonb_array_elements_text(coalesce(x->'dead','[]')));
   if (x->>'loud')::boolean then update public.card_wallets set notes=(select coalesce(array_agg(n),'{}') from unnest(notes) n where n>now()-interval '24 hours')||now() where id=(x->>'id')::uuid; end if;
   select * into j from public.card_wallet_jobs where wallet_id=(x->>'id')::uuid for update; if j.wallet_id is null then continue; end if;

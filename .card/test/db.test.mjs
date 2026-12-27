@@ -1,6 +1,6 @@
 // The rules, against a real Postgres with many connections at once.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash, randomBytes, randomUUID } from 'node:crypto'; import pg from 'pg';
-const pool = new pg.Pool({ host: '127.0.0.1', user: 'postgres', password: 'x', database: 'card_test', max: 30 });
+const pool = new pg.Pool({ host: '127.0.0.1', user: 'postgres', password: 'x', database: process.env.DB || 'card_test', max: 30 });
 const G = 'test-gate', sha = s => createHash('sha256').update(s).digest('hex'), rnd = () => sha(randomBytes(16));
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
 const call = async (fn, args = [], uid) => { const c = await pool.connect(); try { await c.query('begin'); if (uid) await c.query("select set_config('test.uid',$1,true)", [uid]); const r = await c.query(`select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')}) r`, args); await c.query('commit'); return r.rows[0].r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
@@ -194,3 +194,26 @@ test('الختم بالمسح: كل محل على كروته بس، والواق
   await q("update public.card_sessions set who='' where token_hash=$1", [b.ses]); await err(hit(b, await pic(h)), 'need_who'); await call('card_pause', [G, b.id, true], b.uid); await err(mineHit(b, rnd()), 'paused'); await err(hit(b, rnd()), 'no_shop'); assert.equal((await now(h).catch(() => ({ stamps: 0 })))?.stamps ?? 0, 0);
 });
 test('اسم المطعم في المنيو يتاخد لصاحبه بس', async () => { const s = await shop(), z = await shop(); await q("insert into public.restaurants(owner_id,name) values($1,'مشويات البيت')", [s.uid]); assert.equal(await call('card_menu_name', [G], s.uid), 'مشويات البيت'); assert.equal(await call('card_menu_name', [G], z.uid), null); });
+
+// ===== the wallets =====
+const seedOf = h => q('select shop_id,seed,id from public.cards where recovery_hash=$1', [h]).then(r => r[0]), wallet = async (s, h, kind = 'apple') => (await call('card_wallet_add', [G, h, kind, randomUUID(), rnd()])), withSeed = async (s, name) => { const h = rnd(), r = await call('card_open', [G, 'ip' + n, s.slug, h, name, randomUUID()]); assert.ok(r.card, JSON.stringify(r)); return h; };
+const take = () => call('card_wallet_take', [G, 20]), done = l => call('card_wallet_done', [G, JSON.stringify(l)]);
+test('المحفظة: جداولها مقفولة من بره، والمفتاح الغلط مرفوض', async () => {
+  for (const t of ['card_wallets', 'card_wallet_devices', 'card_wallet_jobs']) for (const role of ['anon', 'authenticated']) await err((async () => { const c = await pool.connect(); try { await c.query('begin'); await c.query('set local role ' + role); await c.query('select * from public.' + t); } finally { await c.query('rollback'); c.release(); } })(), 'permission denied');
+  for (const [f, a] of [['card_wallet_data', [randomUUID()]], ['card_wallet_take', [5]], ['card_wallet_done', ['[]']], ['card_wallet_list', ['d', null]], ['card_wallet_logo', [randomUUID()]]]) await err(call(f, ['wrong', ...a]), 'forbidden');
+});
+test('الختم يتم حتى لو جداول المحفظة نفسها خربانة', async () => {
+  const s = await shop(), h = await withSeed(s, 'سامي'); await wallet(s, h); await q('alter table public.card_wallet_jobs rename to card_wallet_jobs_gone'); try { const r = await stamp(s, h); assert.equal(r.card.stamps, 1); } finally { await q('alter table public.card_wallet_jobs_gone rename to card_wallet_jobs'); } assert.equal((await now(h)).stamps, 1);
+});
+test('زحمة: أختام وتغيير لون وإرسال في نفس اللحظة، مفيش ختم وقع ولا تحديث ضاع', async () => {
+  const s = await shop({ goal: 12 }), hs = []; for (let i = 0; i < 12; i++) hs.push(await withSeed(s, 'زبون ' + i)); const w = await Promise.all(hs.map(h => wallet(s, h))), phone = {}; await q('delete from public.card_wallet_jobs'); let stop = false;
+  const pump = async () => { while (!stop) { const l = await take(); for (const x of l) phone[x.id] = [x.card.stamps, x.shop.color]; if (l.length) await done(l.map(x => ({ id: x.id, ver: x.ver, ok: true, dead: [] }))); else await new Promise(r => setTimeout(r, 5)); } }, pumps = [pump(), pump(), pump()];
+  const save = i => call('card_save', [G, s.id, { ...s, goal: 12, color: i % 2 ? '#112233' : '#445566' }], s.uid); await Promise.all([...hs.map(async h => { const c = await now(h); for (let i = 0; i < 6; i++) await call('card_person_set', [G, s.id, c.code, 'add'], s.uid); }), (async () => { for (let i = 0; i < 12; i++) await save(i); })()]);
+  for (let i = 0; i < 200 && (await q('select 1 from public.card_wallet_jobs j join public.card_wallets w on w.id=j.wallet_id where w.shop_id=$1', [s.id])).length; i++) await new Promise(r => setTimeout(r, 25)); stop = true; await Promise.all(pumps);
+  for (const x of w) assert.deepEqual(phone[x.id], [6, '#112233']); for (const h of hs) assert.equal((await now(h)).stamps, 6);
+});
+test('نفس الزبون نفس كارت المحفظة، وكارت المحفظة مربوط بالزبون مش بالدورة، وكارت قديم من غير رمز مالوش زرار', async () => {
+  const s = await shop(), h = await withSeed(s, 'هدى'), many = await Promise.all(Array.from({ length: 8 }, () => wallet(s, h))); assert.equal(new Set(many.map(x => x.id)).size, 1); const k = (await seedOf(h)).id; await fill(s, h); const c = await call('card_code', [G, h]), t = await call('card_scan', [G, s.ses, null, c.num]); await call('card_redeem', [G, s.ses, t.ticket]);
+  const d = await call('card_wallet_data', [G, many[0].id]); assert.equal(d.card.stamps, 0); assert.equal(d.card.round, 2); assert.notEqual((await q("select id from public.cards where seed=(select seed from public.card_wallets where id=$1) and status<>'redeemed'", [many[0].id]))[0].id, k); assert.equal((await wallet(s, h)).id, many[0].id);
+  const old = await card(s); await q('update public.cards set seed=null where recovery_hash=$1', [old]); assert.equal((await wallet(s, old)).error, 'no_card');
+});
