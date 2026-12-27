@@ -31,11 +31,13 @@ const READERS = [
     // the photo is put between two ready pieces of text, so a big string is never taken apart and rebuilt
     call: (env, key, model, photo, signal) => fetch(`${env.AI_URL || 'https://generativelanguage.googleapis.com'}/v1beta/models/${model}:generateContent`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: `{"systemInstruction":{"parts":[{"text":${JSON.stringify(SYS)}}]},"contents":[{"role":"user","parts":[{"inlineData":{"mimeType":"image/jpeg","data":"${photo}"}},{"text":"Copy this menu."}]}],"generationConfig":{"maxOutputTokens":9000,"temperature":0,"responseMimeType":"application/json"}}` }),
-    read: j => (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('') },
+    read: j => (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''),
+    used: j => ({ in: j.usageMetadata?.promptTokenCount, out: (j.usageMetadata?.candidatesTokenCount || 0) + (j.usageMetadata?.thoughtsTokenCount || 0) }) },
   { test: k => k.startsWith('sk-or-'), models: ['google/gemini-3.5-flash-lite'],
     call: (env, key, model, photo, signal) => fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
       body: `{"model":"${model}","max_tokens":9000,"temperature":0,"response_format":{"type":"json_object"},"messages":[{"role":"system","content":${JSON.stringify(SYS)}},{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,${photo}"}},{"type":"text","text":"Copy this menu."}]}]}` }),
-    read: j => j.choices?.[0]?.message?.content || '' },
+    read: j => j.choices?.[0]?.message?.content || '',
+    used: j => ({ in: j.usage?.prompt_tokens, out: j.usage?.completion_tokens, cost: j.usage?.cost }) },
 ];
 
 export async function readMenu(req, env, { json, welcome, rpc, log, url }) {
@@ -54,9 +56,9 @@ export async function readMenu(req, env, { json, welcome, rpc, log, url }) {
     try {
       const a = await r.call(env, key, r.models[model], photo, AbortSignal.timeout(Math.min(left, 25e3)));
       if (!a.ok) { log('photo', 'ai ' + a.status); continue; }
-      const t = r.read(await a.json()), i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 || j < i) { log('photo', 'ai bad_json'); continue; }
+      const all = await a.json(), t = r.read(all), i = t.indexOf('{'), j = t.lastIndexOf('}'); if (i < 0 || j < i) { log('photo', 'ai bad_json'); continue; }
       let d; try { d = JSON.parse(t.slice(i, j + 1)); } catch { log('photo', 'ai bad_json'); continue; }
-      return json({ sections: tidy(d) });
+      return json({ sections: tidy(d), ...(env.SHOW_USE && { used: { model: r.models[model], ...r.used(all) } }) }); // SHOW_USE: the trial only, to count what a photo costs
     } catch (e) { log('photo', 'ai ' + (e?.name === 'TimeoutError' ? 'timeout' : 'network')); }
   }
   return json({ error: 'down' }, 503);
