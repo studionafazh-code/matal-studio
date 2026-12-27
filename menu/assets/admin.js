@@ -30,7 +30,7 @@ export async function adminPage({ app, tab, call, toast, go, count, reload }) {
 
   const restaurants = () => list(d.restaurants, ['name', 'email', 'phone', 'slug'], ['المطعم', 'صاحبه', 'واتساب', 'الأصناف', 'اتسجل', 'الحالة', 'التحكم'], x => el('tr', { class: x.mine ? 'mine' : '' },
     el('td', {}, el('a', { href: BASE + '/m/' + x.slug, target: '_blank' }, x.name), x.mine && chip('مطعمك إنت', 'me')),
-    el('td', {}, x.mine ? 'إنت' : x.email), el('td', {}, el('a', { href: 'https://wa.me/' + x.phone, target: '_blank', rel: 'noopener', dir: 'ltr' }, '+' + x.phone)), el('td', {}, x.item_count), el('td', {}, when(x.created_at)),
+    el('td', {}, x.mine ? 'إنت' : x.email), el('td', {}, x.phone ? el('a', { href: 'https://wa.me/' + x.phone, target: '_blank', rel: 'noopener', dir: 'ltr' }, '+' + x.phone) : 'مش مكتوب'), el('td', {}, x.item_count), el('td', {}, when(x.created_at)),
     el('td', {}, x.banned ? chip('صاحبه محظور', 'bad') : x.status === 'active' ? 'شغال' : chip('متوقف', 'bad')),
     el('td', {},
       act(x.status === 'active' ? 'وقّفه' : 'شغّله', async () => {

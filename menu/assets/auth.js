@@ -33,7 +33,9 @@ async function solve(email) {
   }
 }
 
-export function mountAuth(root, { onDone, cta = 'ابعت الكود' }) {
+// a phone may drop the page while its owner reads the mail: the code step is still here when they come back
+const SENT = KEY + 'code', sent = { get: () => { try { const m = JSON.parse(localStorage[SENT] || 'null'); return m && Date.now() - m.at < 6e5 ? m : null; } catch { return null; } }, set: m => { try { m ? localStorage[SENT] = JSON.stringify(m) : localStorage.removeItem(SENT); } catch {} } };
+export function mountAuth(root, { onDone, cta = 'ابعت الكود', label = 'إيميل المطعم' }) {
   let email = '', len = 6, timer;
   const id = 'e' + Math.random().toString(36).slice(2, 7);
   const say = (m, t) => { m.textContent = t; };
@@ -47,7 +49,7 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود' }) {
       const body = { email, website: root.querySelector('.hp input')?.value || '', ...await solve(email) };
       const r = await fetch(API + '/api/send-code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const d = await r.json(); ch = null;
-      if (d.ok) { len = d.digits; return true; }
+      if (d.ok) { len = d.digits; sent.set({ email, len, at: Date.now() }); return true; }
       if (d.error === 'busy' && d.can_wait) { later(msg); return false; }
       say(msg, d.error === 'wait' ? `الكود اتبعت من شوية. تقدر تطلب غيره بعد ${d.seconds} ثانية.` : SAY[d.error] || 'الكود ما اتبعتش. جرّب تاني.');
       return d.error === 'wait' ? 'wait' : false;
@@ -56,7 +58,7 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود' }) {
   }
 
   function emailStep() {
-    clearInterval(timer);
+    clearInterval(timer); sent.set(null);
     const msg = el('p', { class: 'msg', role: 'status' }), btn = el('button', { class: 'btn' }, cta);
     const input = el('input', { class: 'in', id, type: 'email', dir: 'ltr', autocomplete: 'email', inputmode: 'email', required: true, maxlength: 120, placeholder: 'name@restaurant.com', value: email, onfocus: () => challenge().then(c => c.got ||= Date.now()).catch(() => {}) });
     root.replaceChildren(el('form', { novalidate: true, onsubmit: async e => {
@@ -64,7 +66,7 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود' }) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { input.setAttribute('aria-invalid', 'true'); say(msg, SAY.bad_email); input.focus(); return; }
       input.removeAttribute('aria-invalid');
       if (await send(msg, btn) === true) { db().catch(() => {}); codeStep(); }
-    } }, el('label', { for: id }, 'إيميل المطعم'), el('div', { class: 'row' }, input, btn),
+    } }, el('label', { for: id }, label), el('div', { class: 'row' }, input, btn),
       el('div', { class: 'hp', 'aria-hidden': 'true' }, el('input', { name: 'website', tabindex: -1, autocomplete: 'off' })), msg));
   }
 
@@ -79,7 +81,7 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود' }) {
       busy = btn.disabled = true; say(msg, 'بنراجع الكود…');
       try {
         const { error } = await (await db()).auth.verifyOtp({ email, token: input.value, type: 'email' });
-        if (!error) { clearInterval(timer); return onDone(); }
+        if (!error) { clearInterval(timer); sent.set(null); return onDone(); }
         say(msg, error.status === 429 ? 'محاولات كتير. استنى خمس دقايق وجرّب تاني.' : 'الكود غلط أو مدته خلصت. راجعه أو اطلب كود جديد.'); input.select();
       } catch { say(msg, 'مفيش اتصال بالإنترنت. راجعه وجرّب تاني.'); }
       busy = btn.disabled = false;
@@ -90,5 +92,5 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود' }) {
       el('p', {}, 'الرسالة ممكن تاخد دقيقة. مش لاقيها؟ بص في الرسائل غير المرغوبة.')));
     count(); input.focus();
   }
-  emailStep();
+  const m = sent.get(); if (m) { email = m.email; len = m.len; db().catch(() => {}); codeStep(); } else emailStep();
 }

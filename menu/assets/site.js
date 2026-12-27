@@ -1,19 +1,20 @@
 import { BASE, HOME } from './base.js';
 import { el, renderMenu } from './render.js';
-import { mountAuth, sessionEmail } from './auth.js';
+import { sessionEmail } from './auth.js';
+import { starter } from './start.js';
 import { avatar } from './ui.js';
 import { sky, bag } from './sky.js';
 import { NAME } from './kefak-config.js';
 const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// sign-in, or straight to the dashboard for someone already signed in
+// the first step of a new menu, or straight to the dashboard for someone already signed in
 const mail = sessionEmail();
 if (mail) {
   document.body.classList.add('signed');
-  $('#enter').replaceChildren(avatar(mail), 'مطاعمي'); $('#enter2').textContent = 'مطاعمي'; $('#own-go').textContent = 'كمّل بيانات أصنافك';
-  $('#auth').replaceChildren(el('div', { class: 'hello' }, avatar(mail), el('div', {}, el('strong', {}, 'أهلًا بيك تاني'), el('bdi', {}, mail)), el('a', { class: 'btn', href: BASE + '/app' }, 'افتح مطاعمي')));
-} else mountAuth($('#auth'), { onDone: () => location.href = BASE + '/app' });
+  $('#enter').replaceChildren(avatar(mail), 'المنيو'); $('#enter2').textContent = 'المنيو بتاعي'; $('#own-go').textContent = 'افتح المنيو بتاعك'; $('#own-go').href = BASE + '/app';
+  $('#auth').replaceChildren(el('div', { class: 'hello' }, avatar(mail), el('div', {}, el('strong', {}, 'أهلًا بيك تاني'), el('bdi', {}, mail)), el('a', { class: 'btn', href: BASE + '/app' }, 'افتح المنيو بتاعك')));
+} else starter($('#auth'), { onReady: () => { location.href = BASE + '/app#/start'; } });
 
 // the QR made of stars
 qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'] || qrcode.stringToBytes;

@@ -87,3 +87,4 @@ h2{font-size:clamp(1.75rem,3.4vw,2.7rem)}
 .two-ways{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin-top:.6rem}
 .two-ways .btn.line{color:#fff}
 @media(max-width:860px){.scan p,#stage{display:none}.see{display:inline-flex;align-items:center;min-height:52px;margin:0;padding:.4em 1.6em;border-radius:12px;background:var(--gold);color:var(--night);font-weight:800;text-decoration:none}}
+.start .btn.big{min-height:58px;font-size:1.1rem;width:100%}.start .i{display:inline-grid}.start .i svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.hero .start{gap:.7rem}.start .msg:empty{display:none}.hero .start .in[aria-invalid=true]{border-color:#e08a6d}

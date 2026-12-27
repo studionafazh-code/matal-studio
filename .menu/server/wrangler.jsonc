@@ -1,0 +1,5 @@
+// The menu's trial: its own address and the trial database. Secrets, set with `wrangler secret put`: GATE_SECRET, AI_KEYS.
+{
+  "name": "matal-menu-trial", "main": "trial.js", "compatibility_date": "2026-06-01", "workers_dev": true, "preview_urls": false, "observability": { "enabled": true },
+  "vars": { "SUPABASE_URL": "https://invrtamzdcpkwswqrknt.supabase.co", "SUPABASE_KEY": "sb_publishable_xG8hD3aSP2IqvfLNY7oJSQ_hSP5vWjS", "SITES": "https://matal-menu-trial.matal-studio0.workers.dev" }
+}

@@ -1,0 +1,5 @@
+# the menu's server and its database are not kept in this public repo
+dist/
+server/worker.js
+.wrangler/
+node_modules/
