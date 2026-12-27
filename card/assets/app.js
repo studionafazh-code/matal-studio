@@ -1,4 +1,4 @@
-// The owner: the card is made in make.js, then three things here: stamp, the customers, the settings.
+// The owner: the card is made in make.js, then three things here: the customers, the cashier's link, the settings.
 import { HOME, API } from './config.js';
 import { el, $, call, ask, toast, cardView, qrSvg, stampsWord, store, watchErrors } from './kit.js';
 import { desk, copy, field, SAY as DESK } from './desk.js';
@@ -20,7 +20,7 @@ async function load() {
   if (r.error === 'not_signed_in') return; if (r.error) return root.replaceChildren(el('section', { class: 'wait' }, el('p', {}, say(r.error)), el('button', { class: 'btn', onclick: load }, 'جرّب تاني')));
   me = r; const last = store.get('shop'); shop = r.shops.find(s => s.id === last) || r.shops[0]; const at = location.hash.slice(1); if (at) history.replaceState(history.state, '', location.pathname);
   if (!shop) return make(); store.set('shop', shop.id); if (at === 'ready') return ready(); if (at === 'new' && me.can_create) return make(true);
-  mine.go(at === 'people' || at === 'settings' ? at : /^(add|c\d{4,5})$/.test(at) ? 'people' : 'stamp');
+  mine.go(at === 'cashier' || at === 'settings' ? at : 'people');
   if (at === 'add') mine.add(); else if (/^c\d/.test(at)) { const x = await api('person', { shop: shop.id, code: at.slice(1) }); x.error ? toast(say(x.error)) : mine.person(x.card, x.token); }
 }
 
@@ -32,7 +32,7 @@ async function make(more) {
 }
 function ready() {
   mine.quiet(el('div', { class: 'made' }, el('h1', {}, 'الكارت جاهز'), cardView(shop, { no: 'see', stamps: 0, goal: shop.goal, reward: shop.reward, status: 'active' }).root,
-    printer('counter', 'اطبع كود الكاونتر', 'btn big'), el('button', { class: 'btn big deep', type: 'button', onclick: () => mine.go('stamp') }, 'ابدأ اختم')));
+    printer('counter', 'اطبع كود الكاونتر', 'btn big'), el('button', { class: 'btn big deep', type: 'button', onclick: () => { mine.go('people'); mine.add(); } }, 'ضيف أول زبون')));
 }
 
 const url = kind => `${HOME}/${kind}/${shop.slug}`, show = u => u.replace(/^https?:\/\//, '');
@@ -42,23 +42,34 @@ const when = t => { const d = new Date(t), today = new Date().toDateString() ===
 
 // ===== settings: everything that is not needed every day =====
 // the cashier's number stays in sight here, and is never sent to the cashier's page
-const pinBox = () => { const f = shop.staff[0]; return el('div', { class: 'pin' }, el('span', {}, 'كود الكاشير', el('small', {}, f.status === 'stopped' ? 'واقف، محدش يقدر يدخل بيه' : 'ظاهر ليك انت بس')), f.pin ? [el('b', {}, f.pin), copy(f.pin, 'كود الكاشير اتنسخ.')] : el('button', { class: 'btn line', onclick: staff }, 'اعمل كود جديد عشان يظهر هنا')); };
+const pinBox = () => { const f = shop.staff[0]; return el('div', { class: 'pin' }, el('span', {}, 'كود الكاشير', el('small', {}, f.status === 'stopped' ? 'واقف، محدش يقدر يدخل بيه' : 'ظاهر ليك انت بس')), f.pin ? [el('b', {}, f.pin), copy(f.pin, 'كود الكاشير اتنسخ.')] : el('button', { class: 'btn line', onclick: () => code('pin') }, 'اعمل كود جديد عشان يظهر هنا')); };
 const act = (t, f, why) => el('button', { type: 'button', onclick: f }, el('b', {}, t), why && el('small', {}, why));
 async function pause() {
   const on = shop.status === 'active'; if (on && !await ask({ title: 'توقّف المحل؟', text: 'الزباين والكاشير مش هيقدروا يفتحوا لحد ما تشغّله تاني. الأختام مش بتضيع.', yes: 'وقّف' })) return;
   const r = await api('pause', { shop: shop.id, on }); if (r.error) return toast(say(r.error)); swap(r.shop); mine.go('settings');
 }
-const settings = () => mine.draw(el('div', { class: 'one-page' }, el('h1', {}, shop.name), pinBox(), el('div', { class: 'acts sheet' }, act('ضيف جهاز كاشير', device, 'موبايل تاني يختم للزباين'), act('اطبع كود الكاونتر', paper, 'الزبون يمسحه ويفتح كارت'), act('تعديل الكارت', edit, 'الاسم واللون والأختام والهدية'), act('سجل الأحداث', () => log(), 'مين عمل إيه وإمتى'), act('كود الكاشير', staff, 'اعمل كود جديد أو وقّفه'),
+const settings = () => mine.draw(el('div', { class: 'one-page' }, el('h1', {}, shop.name), el('div', { class: 'acts sheet' }, act('اطبع كود الكاونتر', paper, 'الزبون يمسحه ويفتح كارت'), act('تعديل الكارت', edit, 'الاسم واللون والأختام والهدية'), act('سجل الأحداث', () => log(), 'مين عمل إيه وإمتى'),
     shop.status !== 'suspended' && act(shop.status === 'paused' ? 'شغّل المحل' : 'وقّف المحل', pause, shop.status === 'paused' ? 'الكروت ترجع تشتغل' : 'الكروت تقف مؤقتًا والأختام محفوظة'), me.can_create && act('محل جديد', () => make(true)), me.admin && act('إدارة مطل', studio)),
   el('div', { class: 'foot' }, el('bdi', {}, me.email), el('button', { class: 'txt', onclick: async () => { mine.stop(); await (await db()).auth.signOut({ scope: 'local' }).catch(() => {}); signIn(); } }, 'اخرج'))));
+// ===== the cashier: one link to send and one number to say. The link opens the customers page and nothing more, and never works without the number =====
+async function code(what) {
+  const f = shop.staff[0], Q = { pin: ['تعمل كود جديد؟', 'الكود القديم هيقف، واللي فاتح الصفحة هيخرج منها.', 'اعمل كود جديد'], stop: ['توقّف كود الكاشير؟', 'محدش هيقدر يدخل بيه لحد ما تشغّله تاني.', 'وقّف'] }[what];
+  if (Q && !await ask({ title: Q[0], text: Q[1], yes: Q[2] })) return;
+  const r = await api('staff', { shop: shop.id, staff: f.id, do: what }); if (r.error) return toast(say(r.error)); Object.assign(f, r.staff); mine.go('cashier'); if (what === 'pin') toast('الكود اتغير، والقديم وقف.'); if (what === 'stop') toast('الكود وقف، وأي حد فاتح الصفحة خرج.');
+}
+function cashier() {
+  const u = url('s'), qr = el('div', { class: 'made-qr' }), f = shop.staff[0]; if (window.qrcode) qr.innerHTML = qrSvg(u);
+  mine.draw(el('section', { class: 'box one-page' }, el('h1', {}, 'الكاشير'), el('p', {}, 'ابعت الرابط ده للكاشير وقوله الكود. هتفتح عنده صفحة الزباين بس، من غير الإعدادات.'),
+    el('ul', { class: 'lines' }, el('li', {}, el('div', {}, el('b', {}, 'رابط الكاشير'), el('a', { href: u, target: '_blank', dir: 'ltr' }, show(u))), el('span', { class: 'shops', style: 'margin:0' }, copy(u, 'رابط الكاشير اتنسخ.'), el('a', { class: 'btn line', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`صفحة الكاشير في ${shop.name}:\n${u}`) }, 'واتساب')))),
+    pinBox(), el('div', { class: 'go' }, f.pin && el('button', { class: 'btn line', type: 'button', onclick: () => code('pin') }, 'كود جديد'), f.status === 'active' ? el('button', { class: 'btn line', type: 'button', onclick: () => code('stop') }, 'وقّف الكود') : el('button', { class: 'btn line', type: 'button', onclick: () => code('start') }, 'شغّل الكود')),
+    qr, el('p', { class: 'sub' }, 'أو خليه يمسح الصورة دي بموبايله.')));
+}
 const mine = desk({
-  root, say, shop: () => shop, send: (path, body) => api(path, { shop: shop.id, ...body }), nav: homeLink, extra: [['settings', 'إعدادات', settings]],
+  root, say, shop: () => shop, send: (path, body) => api(path, { shop: shop.id, ...body }), nav: homeLink, extra: [['cashier', 'الكاشير', cashier], ['settings', 'إعدادات', settings]],
   above: () => [me.shops.length > 1 && el('div', { class: 'shops kinds' }, me.shops.map(s => el('button', { 'aria-pressed': String(s === shop), onclick: () => { shop = s; store.set('shop', s.id); mine.go(); } }, s.name))),
     shop.status === 'paused' && el('p', { class: 'state' }, 'المحل واقف: الزباين والكاشير مش هيقدروا يفتحوا. الأختام محفوظة.'), shop.status === 'suspended' && el('p', { class: 'state' }, SAY.suspended)],
 });
 const page = mine.page, swap = s => { me.shops[me.shops.findIndex(x => x.id === s.id)] = shop = s; };
-// the picture opens the page and nothing more: stamping still needs the shop's number
-function device() { const qr = el('div', { class: 'made-qr' }); if (window.qrcode) qr.innerHTML = qrSvg(url('s')); page(el('section', { class: 'box one-page' }, el('h1', {}, 'ضيف جهاز كاشير'), el('p', {}, 'امسح الصورة دي بموبايل الكاشير، واكتب عليه كود الكاشير واسمه.'), qr, pinBox(), el('ul', { class: 'lines' }, link('رابط الكاشير', url('s'), 'رابط الكاشير اتنسخ.')))); }
 
 // ===== the log: who did what, this shop only =====
 const DID = { stamp: e => stampsWord(e.count) + ' لـ ', undo: e => 'إلغاء ' + stampsWord(e.count) + ' من كارت ', reward: () => 'تسليم الهدية لـ ', new: () => 'كارت جديد لـ ', in: () => 'دخول صفحة الكاشير', out: () => 'خروج من صفحة الكاشير', shop: () => 'إنشاء المحل', edit: () => 'تعديل الكارت', code: () => 'كود كاشير جديد', stop: () => 'إيقاف كود الكاشير', start: () => 'تشغيل كود الكاشير', pause: () => 'إيقاف المحل', resume: () => 'تشغيل المحل', take: () => 'شال ختم من ', zero: () => 'بدأ من الأول لـ ' };
@@ -84,14 +95,8 @@ function edit() {
   const sel = (id, label, items, now, set, hint) => field(label, el('select', { class: 'in', id, onchange: e => set(+e.target.value) }, items.map(([v, t]) => el('option', { value: v, selected: v === now }, t))), hint);
   const waits = [[0, 'من غير انتظار'], [30, 'نص ساعة'], [60, 'ساعة'], [120, 'ساعتين'], [240, '4 ساعات'], [720, '12 ساعة'], [1440, 'يوم كامل']];
   const form = el('form', { novalidate: true, onsubmit: async e => { e.preventDefault(); btn.disabled = true; msg.textContent = ''; const r = await api('save', { shop: shop.id, ...d }); btn.disabled = false; if (r.error) { msg.textContent = say(r.error); return; } swap(r.shop); mine.go('settings'); toast('اتحفظ.'); } }, el('h1', {}, 'تعديل الكارت'), f.name(), f.kind(), f.color(), f.stamp(), f.logo(), f.goal(), f.reward('زي: قهوة مجانًا، أو غسلة قميصين هدية.'), note,
-    sel('f-cool', 'الوقت بين زيارة والتانية لنفس الزبون', waits, d.cooldown, v => d.cooldown = v), sel('f-max', 'أقصى أختام في الزيارة الواحدة', Array.from({ length: 12 }, (_, i) => [i + 1, stampsWord(i + 1)]), d.max, v => d.max = v, 'لو الزبون اشترى 3 قهوة، امسح كوده ودوس "+ ختم كمان" مرتين.'), msg, el('div', { class: 'go' }, btn));
+    sel('f-cool', 'الوقت بين زيارة والتانية لنفس الزبون', waits, d.cooldown, v => d.cooldown = v), sel('f-max', 'أقصى أختام في الزيارة الواحدة', Array.from({ length: 12 }, (_, i) => [i + 1, stampsWord(i + 1)]), d.max, v => d.max = v, 'لو الزبون اشترى 3 قهوة، افتح كارته ودوس "زوّد ختم" 3 مرات.'), msg, el('div', { class: 'go' }, btn));
   page(el('div', { class: 'make' }, form, el('div', { class: 'see', 'aria-hidden': 'true' }, card)));
-}
-function staff() {
-  const set = async (f, act) => { const r = await api('staff', { shop: shop.id, staff: f.id, do: act }); if (r.error) return toast(say(r.error)); Object.assign(f, r.staff); staff(); if (act === 'pin') toast('الكود اتغير، والقديم وقف.'); if (act === 'stop') toast('الكود وقف، وأي حد فاتح الصفحة خرج.'); };
-  page(el('section', { class: 'box one-page' }, el('h1', {}, 'كود الكاشير'), el('p', {}, 'كود واحد لكل اللي بيختموا في المحل، وكل واحد بيكتب اسمه. لو حد ساب الشغل أو الكود اتعرف، اعمل كود جديد والقديم يقف في ساعتها.'), shop.staff[0].pin && pinBox(),
-    el('ul', { class: 'lines' }, shop.staff.map(f => el('li', {}, el('span', {}, f.status === 'stopped' ? 'الكود واقف، محدش يقدر يختم' : 'الكود شغال'), el('span', { class: 'shops', style: 'margin:0' }, el('button', { class: 'btn line', onclick: async () => { if (await ask({ title: 'تعمل كود جديد؟', text: 'الكود القديم هيقف، واللي فاتح الصفحة هيخرج منها.', yes: 'اعمل كود جديد' })) set(f, 'pin'); } }, 'كود جديد'), f.status === 'active' ? el('button', { class: 'btn line', onclick: async () => { if (await ask({ title: 'توقّف كود الكاشير؟', text: 'محدش هيقدر يختم بيه لحد ما تشغّله تاني.', yes: 'وقّف' })) set(f, 'stop'); } }, 'وقّف') : el('button', { class: 'btn line', onclick: () => set(f, 'start') }, 'شغّل'))))),
-    el('ul', { class: 'lines' }, link('رابط الكاشير', url('s'), 'رابط الكاشير اتنسخ.'))));
 }
 const paper = () => page(el('section', { class: 'box one-page' }, el('h1', {}, 'اطبع الكود'), el('p', {}, 'الكود ده بيفتح كارت جديد بس. محدش يقدر يختم بيه لنفسه.'), el('div', { class: 'go' }, printer('counter', 'كارت A5 للكاونتر', 'btn'), printer('poster', 'بوستر A4 للحيطة')), el('ul', { class: 'lines' }, link('رابط فتح كارت جديد', url('c'), 'لينك الكارت اتنسخ.'))));
 

@@ -10,7 +10,8 @@ sed "s/'__GATE__'/encode(extensions.digest('test-gate','sha256'),'hex')/" "$MENU
 psql -q -v ON_ERROR_STOP=1 -d menu_test -f /tmp/menu-auth.sql -f /tmp/menu-schema.sql >/dev/null
 [ -n "$OLD" ] || psql -q -v ON_ERROR_STOP=1 -d menu_test -f sql/01_simple.sql -f sql/01_simple.sql >/dev/null 2>&1
 psql -q -d menu_test -c 'grant usage on schema public,private to anon,authenticated' 
-node server/patch.mjs "$MENU_WORKER" server/worker.js; node build-trial.mjs http://127.0.0.1:54998 test-key
+node server/patch.mjs "$MENU_WORKER" server/worker.js; sed -i "s|https://generativelanguage.googleapis.com/v1beta|http://127.0.0.1:54998/v1beta|" server/worker.js # here only: the stand-in answers for the AI, never the real one
+node build-trial.mjs http://127.0.0.1:54998 test-key
 [ "$1" = db ] && exit 0
 node test/fake.mjs &
 exec env HTTPS_PROXY= ../.card/node_modules/.bin/wrangler dev -c server/wrangler.jsonc --port 8898 --var GATE_SECRET:test-gate --var AI_KEYS:AIza-test --var AI_URL:http://127.0.0.1:54998 --var SUPABASE_URL:http://127.0.0.1:54998 --var SUPABASE_KEY:test-key --var SITES:http://127.0.0.1:8898

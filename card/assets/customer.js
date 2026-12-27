@@ -1,7 +1,7 @@
 // The customer's card. Nothing here can give a stamp. It shows the customer's own number, which finds the card,
-// and a picture that changes every minute, which the gift needs.
+// and, once the card is full, a number that changes every minute, which the gift needs.
 import { BASE, HOME } from './config.js';
-import { el, call, live, cardView, qrSvg, html, wear, store, ask, toast, NO_SHOP, slugOf, stampsWord, watchErrors } from './kit.js';
+import { el, call, live, cardView, html, wear, store, ask, toast, NO_SHOP, slugOf, stampsWord, watchErrors } from './kit.js';
 
 export async function start(root) {
   watchErrors('customer');
@@ -44,7 +44,7 @@ export async function start(root) {
     document.title = 'كارت ' + shop.name; root.className = 'mine'; wear(root, shop.color);
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', shop.color);
     view = cardView(shop, card);
-    const qr = el('div', { class: 'code-qr' }), num = el('b'), got = el('p', { class: 'code-s' }), box = el('section', { class: 'code off', 'aria-label': 'كودك' }, qr, el('div', {}, el('h2', {}, 'كودك'), el('p', { class: 'code-n' }, card.code), got, el('small', { class: 'code-h' }, 'وري الصورة دي للكاشير.'), el('p', { class: 'code-g' }, 'رقم الهدية ', num, el('small', {}, 'بيتغير كل دقيقة'))));
+    const num = el('b'), got = el('p', { class: 'code-s' }), box = el('section', { class: 'code off', 'aria-label': 'كودك' }, el('div', {}, el('h2', {}, 'كودك'), el('p', { class: 'code-n' }, card.code), got, el('small', { class: 'code-h' }, 'قوله للكاشير عشان يختملك.'), el('p', { class: 'code-g' }, 'رقم الهدية ', num, el('small', {}, 'بيتغير كل دقيقة'))));
     const count = c => { got.textContent = `معاك ${c.stamps} من ${c.goal}`; box.classList.toggle('full', c.status === 'complete'); }; count(card);
     const name = el('input', { class: 'in', id: 'nm', maxlength: 30, autocomplete: 'given-name', value: card.name });
     const ios = /iPhone|iPad/.test(navigator.userAgent);
@@ -60,8 +60,8 @@ export async function start(root) {
       clearTimeout(codeTimer); if (document.hidden) return;
       const r = await call('c/code', {}, auth());
       if (r.error === 'no_shop' || r.error === 'no_card') return gone();
-      if (r.qr) { qr.innerHTML = qrSvg(r.qr); num.textContent = r.num.replace(/(...)/, '$1 '); box.classList.remove('off'); codeEnds = Date.now() + r.seconds * 1000; codeTimer = setTimeout(code, r.seconds * 1000); }
-      else { if (Date.now() > codeEnds + 45000) { box.classList.add('off'); qr.textContent = r.error === 'net' ? 'مفيش إنترنت. الكود هيظهر أول ما النت يرجع.' : 'ثواني والكود يظهر.'; } codeTimer = setTimeout(code, r.error === 'too_many' ? 15000 : 4000); }
+      if (r.num) { num.textContent = r.num.replace(/(...)/, '$1 '); box.classList.remove('off'); codeEnds = Date.now() + r.seconds * 1000; codeTimer = setTimeout(code, r.seconds * 1000); }
+      else { if (Date.now() > codeEnds + 45000) { box.classList.add('off'); num.textContent = r.error === 'net' ? 'مفيش إنترنت' : 'ثواني…'; } codeTimer = setTimeout(code, r.error === 'too_many' ? 15000 : 4000); }
     }
     async function sync() { const r = await call('c/state', {}, auth()); if (r.error === 'no_shop') return gone(); if (r.card) { view.dress(r.shop); draw(r.card); } }
     let first = true;

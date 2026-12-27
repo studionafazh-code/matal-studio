@@ -108,4 +108,35 @@ test('11. the server: who may read photos, how many, and the old page\'s request
   assert.ok((await post(B + '/api/restaurant', { name: 'قديم الصفحة', phone: '01099999999', slug: 'from-old', zone: 'zayed', service: ['dine'], listed: true }, J)).id); const r = await rest('قديم الصفحة'); assert.equal(r.slug_open, false); assert.equal(r.listed, true);
   assert.equal((await post(B + '/api/restaurant', { name: 'سرقة رقم', phone: '201000000001', slug: 'steal-it' }, J)).error, 'phone_taken');
 });
+const FILL = `fill${Date.now()}@test.com`;
+test('12. every dish is filled by itself: typed, pasted or read from a photo, and what the owner chose stays', async () => {
+  await ai({}); const p = await phone(), info = n => p.locator('.ln', { has: p.locator(`.nm`) }).nth(n).locator('.ln-i');
+  // the very first menu has no restaurant yet: the guess is there at once, and the AI goes over it after publishing
+  await begin(p, 'مطعم الملى'); await p.getByRole('button', { name: 'الصقه مكتوب' }).click(); await p.getByText('اللي بين القوسين ( ) بيبقى الوصف').waitFor(); await shot(p, '9-paste');
+  await p.getByLabel('المنيو مكتوب').fill('مشويات\nكفتة على الفحم (لحم ضاني متبل ومشوي) 260\nشيش طاووق )ربع كيلو( 130\nمشروبات\nشاي 10'); await p.getByRole('button', { name: 'رتّبه' }).click(); await p.getByRole('heading', { name: 'راجع الأسعار' }).waitFor();
+  assert.equal(await info(0).textContent(), 'طبق رئيسي، يكفّي 1، فيه لحمة'); assert.match(await info(2).textContent(), /^مشروب، يكفّي 1/); await shot(p, '10-filled'); assert.equal(await wide(p), 0);
+  await p.getByRole('button', { name: 'انشر المنيو' }).click(); await enter(p, FILL); await p.getByRole('heading', { name: 'المنيو طلع' }).waitFor(); let m = (await rest('مطعم الملى')).menu; assert.equal(m[0].items[0].desc, 'لحم ضاني متبل ومشوي'); assert.equal(m[0].items[1].desc, 'ربع كيلو');
+  for (let i = 0; i < 40 && (await rest('مطعم الملى')).menu[1].items[0].serves !== 2; i++) await new Promise(r => setTimeout(r, 100)); assert.equal((await rest('مطعم الملى')).menu[1].items[0].serves, 2);
+  // one dish typed in the menu that is already out
+  await p.getByRole('link', { name: 'عدّل المنيو' }).click(); await p.locator('.lcat').nth(0).getByRole('button', { name: '+ صنف' }).click(); await p.keyboard.type('كبدة إسكندراني'); await p.keyboard.press('Enter'); assert.match(await info(2).textContent(), /^طبق رئيسي، يكفّي 1/); await p.keyboard.type('90');
+  await p.waitForFunction(() => document.querySelectorAll('.ln-i')[2]?.textContent === 'طبق رئيسي، يكفّي 2، فيه لحمة', null, { timeout: 9000 }); await p.locator('.ln').nth(2).locator('.xp').click(); await p.getByText('نوعه ويكفّي كام وفيه إيه').click(); assert.equal(await p.locator('.k').inputValue(), 'main'); await shot(p, '11-typed');
+  // the owner says it is a side dish: a new description fills the rest again and leaves that
+  await p.locator('.k').selectOption('side'); assert.match(await info(2).textContent(), /^طبق جانبي/); await p.locator('.ln .desc').fill('مع عيش'); await p.locator('.ln .desc').blur(); await p.waitForTimeout(5200); assert.match(await info(2).textContent(), /^طبق جانبي، يكفّي 2/);
+  // pasted into it: the AI is asked at once
+  await p.getByRole('button', { name: 'عندك أصناف مكتوبة؟ الصقها' }).click(); await p.getByLabel('الأصناف مكتوبة').fill('حلو\nأم علي (بالمكسرات) 45'); await p.getByRole('button', { name: 'رتّبها' }).click(); await p.getByText('الذكاء الاصطناعي ملى بيانات الأصناف').waitFor(); await shot(p, '12-pasted');
+  await p.getByRole('button', { name: 'انشر التعديلات' }).click(); await p.getByText('اتنشر', { exact: true }).waitFor(); m = (await rest('مطعم الملى')).menu; assert.equal(m[0].items[2].kind, 'side'); assert.deepEqual([m[2].items[0].desc, m[2].items[0].serves, m[2].items[0].auto], ['بالمكسرات', 2, true]); assert.ok(!JSON.stringify(m).includes('_g') && !JSON.stringify(m).includes('_ai'));
+  // a second menu from a photo: filled on the review page itself
+  await ai({ menus: [paper] }); await sql('delete from private.creations'); await p.goto(B + '/menu/app#/start'); await p.getByLabel('اسم المطعم').first().fill('مطعم تاني للملى'); await snap(p, [photo]); await p.getByRole('heading', { name: 'راجع الأسعار' }).waitFor(); await p.waitForFunction(() => { const a = [...document.querySelectorAll('.ln-i')].filter(x => x.textContent); return a.length === 20 && a.every(x => /^طبق رئيسي، يكفّي \d+، فيه لحمة/.test(x.textContent)); }); await shot(p, '13-photo');
+  // the AI is away: the guess stays and nothing stops
+  await ai({ down: true }); await p.getByRole('button', { name: 'انشر المنيو' }).click(); await p.getByRole('heading', { name: 'المنيو طلع' }).waitFor(); assert.ok(!(await p.evaluate(() => Object.keys(localStorage).some(k => /new$/.test(k))))); await ai({}); await p.context().close();
+});
+test('13. the logo opens the main page of the menu, the signed-in one', async () => {
+  const p = await phone(); await p.goto(B + '/menu/app'); await enter(p, FILL); await p.getByRole('heading', { name: 'مطاعمي' }).waitFor(); await p.locator('.logo:visible').first().click(); await p.waitForURL('**/menu/matam'); await p.getByText('أهلًا بيك تاني').first().waitFor(); await shot(p, '14-home'); await p.context().close();
+});
+test('14. brackets of every shape are the description', async () => {
+  const { parseMenu } = await import('../../menu/assets/paste.js'), one = t => { const i = parseMenu('مشويات\n' + t)[0].items[0]; return [i.name, i.desc, i.price]; };
+  for (const t of ['كفتة (لحم ضاني متبل) 260', 'كفتة 260 (لحم ضاني متبل)', 'كفتة )لحم ضاني متبل( 260', 'كفتة [لحم ضاني متبل] - 260 جنيه', 'كفتة (لحم ضاني متبل 260', 'كفتة: لحم ضاني متبل 260', 'كفتة - لحم ضاني متبل - 260', '| كفتة | لحم ضاني متبل | 260 |', 'كفتة\tلحم ضاني متبل\t٢٦٠', 'كفتة 260\n(لحم ضاني متبل)']) assert.deepEqual(one(t), ['كفتة', 'لحم ضاني متبل', 260], t);
+  assert.deepEqual(one('شيش طاووق: 130'), ['شيش طاووق', '', 130]); assert.deepEqual(one('شاي (15)'), ['شاي', '', 15]); assert.deepEqual(one('بيبسي - كانز 20'), ['بيبسي - كانز', '', 20]); assert.deepEqual(one('| الصنف | الوصف | السعر |\n|---|---|---|\n| كفتة | لحم | 260 |'), ['كفتة', 'لحم', 260]);
+  const { tidy } = await import('../server/photo.js'); assert.deepEqual(tidy({ sections: [{ name: 'م', items: [{ name: 'كفتة (لحم ضاني متبل ومشوي)', price: '260', sure: 1 }, { name: 'شاي (كبير)', price: '15', sure: 1 }] }] })[0].items, [{ name: 'كفتة', desc: 'لحم ضاني متبل ومشوي', price: 260 }, { name: 'شاي (كبير)', desc: '', price: 15 }]);
+});
 test('no page made an error', () => assert.deepEqual(errors, []));

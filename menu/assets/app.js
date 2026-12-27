@@ -205,9 +205,10 @@ function mailStep(d) {
   app.replaceChildren(el('div', { class: 'panel gate' }, el('h1', {}, 'اكتب إيميلك عشان نحفظ المنيو'), el('p', {}, d.way === 'photo' && !d.cats ? `${d.n === 1 ? 'الصورة جاهزة' : 'الصور جاهزة'}. هنقراها أول ما تدخل الكود.` : 'المنيو بتاعك مكتوب ومحفوظ على الموبايل ده. هيتنشر أول ما تدخل الكود.'), a, el('div', {}, el('button', { class: 'txt', type: 'button', onclick: () => d.cats ? (made.set({ ask: false }), start()) : restart() }, 'رجوع'))));
   mountAuth(a, { onDone: load, label: 'إيميلك' });
 }
+const how = () => [el('p', {}, 'كل صنف في سطر ومعاه سعره. اللي بين القوسين ( ) بيبقى الوصف، والسطر اللي من غير سعر بيبقى اسم قسم.'), el('p', { class: 'muted' }, 'الباقي بيتملى لوحده بالذكاء الاصطناعي: نوع كل صنف، ويكفّي كام، وفيه إيه.')];
 function pasteStep(d) {
-  const msg = err(), box = el('textarea', { class: 'in', rows: 10, 'aria-label': 'المنيو مكتوب', placeholder: 'مشويات\nكفتة على الفحم 260\nشيش طاووق 130\n\nمشروبات\nشاي 10', value: d.text || '', oninput: () => made.set({ text: box.value }) });
-  app.replaceChildren(el('div', { class: 'panel gate' }, el('h1', {}, 'الصق المنيو'), el('p', {}, 'كل صنف في سطر ومعاه سعره.'), box, msg, el('div', { class: 'acts-b' }, el('button', { class: 'btn', type: 'button', onclick: () => { const c = pasted(box.value); if (!c.length) { msg.textContent = 'مالقيناش أصناف. اكتب كل صنف في سطر ومعاه سعره.'; return; } made.set({ cats: c }); start(); } }, 'رتّبه'), el('button', { class: 'btn line', type: 'button', onclick: restart }, 'رجوع')))); box.focus();
+  const msg = err(), box = el('textarea', { class: 'in', rows: 10, 'aria-label': 'المنيو مكتوب', placeholder: 'مشويات\nكفتة على الفحم (نص كيلو مع عيش وسلطة) 260\nشيش طاووق (ربع كيلو) 130\n\nمشروبات\nشاي 10', value: d.text || '', oninput: () => made.set({ text: box.value }) });
+  app.replaceChildren(el('div', { class: 'panel gate' }, el('h1', {}, 'الصق المنيو'), ...how(), box, msg, el('div', { class: 'acts-b' }, el('button', { class: 'btn', type: 'button', onclick: () => { const c = pasted(box.value); if (!c.length) { msg.textContent = 'مالقيناش أصناف. اكتب كل صنف في سطر ومعاه سعره.'; return; } made.set({ cats: c }); start(); } }, 'رتّبه'), el('button', { class: 'btn line', type: 'button', onclick: restart }, 'رجوع')))); box.focus();
 }
 // a line with two numbers, or with its number first, has no clear price: it is left empty for the owner
 const pasted = t => parseMenu(t).filter(c => c.items.length).map(c => ({ name: c.name.slice(0, 40), items: c.items.map(({ raw, why, ...i }) => { const two = /أكتر من سعر|أول السطر/.test(why || ''); return { ...i, desc: i.desc || '', price: two ? '' : i.price, ...(why && { why: /الاسم/.test(why) ? why : `السعر مش واضح في «${raw}»` }) }; }) }));
@@ -228,7 +229,7 @@ async function readPhotos(d) {
 }
 function review(d) {
   const cats = d.cats, L = me || LIMITS, msg = err(), odd = cats.flatMap(c => c.items).filter(i => i.why).length;
-  const ed = lines(cats, { max: L.max_items, maxCats: L.max_categories, say: toast, changed: () => made.set({ cats }) }), btn = el('button', { class: 'btn', type: 'button', onclick: () => publish() }, 'انشر المنيو');
+  const ed = lines(cats, { max: L.max_items, maxCats: L.max_categories, say: toast, changed: () => made.set({ cats }), think, eager: true }), btn = el('button', { class: 'btn', type: 'button', onclick: () => publish() }, 'انشر المنيو');
   const publish = async () => {
     msg.textContent = ''; const no = ed.lack(), n = ed.total(); if (no) return toast(msg.textContent = no);
     if (n < L.min_items) return toast(msg.textContent = `المنيو بيطلع من أول ${L.min_items} أصناف. عندك ${count(n)}.`); if (n > L.max_items) return toast(msg.textContent = `عندك ${count(n)}، والحد ${L.max_items}. امسح شوية.`);
@@ -238,21 +239,26 @@ function review(d) {
     try {
       let { id, slug, rev = 1 } = made.get() || {};
       if (!id) for (let k = 0; !id; k++) { slug = await freeSlug(d.name); try { id = (await saveInfo({ name: d.name, slug })).id; } catch (e) { if (e.code !== 'slug_taken' || k > 1) throw e; } }
-      made.set({ id, slug }); const list = estimate(cats), x = await call('save_menu', { p_id: id, p_menu: payload(cats), p_rev: rev });
-      me = await call('my_account'); made.drop(); fresh = id; dirty = false; r = menu = null; const saved = me.restaurants.find(y => y.id === id); better(saved, x.menu, list.length); go(`#/r/${saved.slug}/qr`);
+      made.set({ id, slug }); const left = estimate(cats), x = await call('save_menu', { p_id: id, p_menu: payload(cats), p_rev: rev });
+      me = await call('my_account'); made.drop(); fresh = id; dirty = false; r = menu = null; const saved = me.restaurants.find(y => y.id === id); better(saved, x.menu, left); go(`#/r/${saved.slug}/qr`);
     } catch (e) { toast(msg.textContent = e.message); btn.disabled = false; btn.textContent = 'انشر المنيو'; }
   };
   app.replaceChildren(el('div', { class: 'head' }, el('div', {}, el('h1', {}, 'راجع الأسعار'), el('p', { class: 'muted' }, d.name, odd ? `. ${odd === 1 ? 'فيه سعر واحد محتاج مراجعة' : `فيه ${odd} محتاجين مراجعة`}.` : '', d.missed?.length ? ` ${d.missed.length === 1 ? `الصورة رقم ${d.missed[0]} ما اتقرتش` : 'فيه صور ما اتقرتش'}، ضيف أصنافها بإيدك.` : ''))),
     el('div', { class: 'panel' }, ed.node, msg), el('div', {}, el('button', { class: 'txt again', type: 'button', onclick: async () => { if (!cats.some(c => c.items.some(used)) || await ask({ title: 'تبدأ من الأول؟', text: 'الأصناف اللي على الشاشة هتتمسح من الموبايل ده.', yes: 'ابدأ من الأول', keep: true })) restart(); } }, 'ابدأ من الأول')), el('div', { class: 'save on' }, btn));
   if (d.ask && me) { made.set({ ask: false }); publish(); }
 }
-// after the menu is out, the AI goes over the estimates quietly. It never changes a name, a price or anything the owner chose, and what it says is in a dish stays an estimate
-async function better(x, saved, n) {
-  if (!n || me.kefak === false) return; const it = saved.flatMap(c => c.items.map(i => ({ i, cat: c.name }))).filter(({ i }) => i.auto); if (!it.length) return;
-  let j; try { const { data } = await (await db()).auth.getSession(); j = await (await fetch(API + '/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ id: x.id, items: it.map(({ i, cat }) => ({ name: i.name, desc: i.desc || '', cat })) }) })).json(); } catch { return; }
-  if (!j.ai || !j.items) return; const m = structuredClone(saved), by = new Map(it.map(({ i }, k) => [i.id, j.items[k]])); m.forEach(c => c.items.forEach(i => { const g = by.get(i.id); if (g) put(i, g); }));
+// asks the AI what these dishes are, how many they feed and what is in them. The server wants a restaurant of this account; the very first menu has none before it is out
+function think(list, id = made.get()?.id || r?.id || me?.restaurants[0]?.id) {
+  if (!me || !id || me.kefak === false || !list.length) return null;
+  return (async () => { const { data } = await (await db()).auth.getSession(), j = await (await fetch(API + '/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + data.session?.access_token }, body: JSON.stringify({ id, items: list.map(({ i, cat }) => ({ name: i.name.trim(), desc: (i.desc || '').trim(), cat })) }) })).json(); return j.ai && j.items || null; })();
+}
+// after the menu is out, the AI goes quietly over what it has not seen yet. It never changes a name, a price or anything the owner chose, and what it says is in a dish stays an estimate
+async function better(x, saved, left) {
+  const same = i => `${i.name.trim()}|${(i.desc || '').trim()}`, want = new Set(left.map(({ i }) => same(i))), it = saved.flatMap(c => c.items.map(i => ({ i, cat: c.name }))).filter(({ i }) => i.auto && want.has(same(i))).slice(0, 100);
+  const got = it.length && await think(it, x.id)?.catch(() => null); if (!got) return;
+  const m = structuredClone(saved), by = new Map(it.map(({ i }, k) => [i.id, got[k]])); m.forEach(c => c.items.forEach(i => { const g = by.get(i.id); if (g) put(i, g, true); }));
   const cur = me.restaurants.find(y => y.id === x.id); if (!cur || JSON.stringify(cur.menu) !== JSON.stringify(saved)) return;
-  if (r?.id === x.id && dirty) return menu.forEach(c => c.items.forEach(i => { const g = by.get(i.id); if (g && i.auto) put(i, g); })); // being edited now: it goes with the next publish
+  if (r?.id === x.id && dirty) return menu.forEach(c => c.items.forEach(i => { const g = by.get(i.id); if (g && i.auto) put(i, g, true); })); // being edited now: it goes with the next publish
   try { const d = await call('save_menu', { p_id: x.id, p_menu: payload(m), p_rev: cur.rev }); Object.assign(cur, { rev: d.rev, item_count: d.item_count, menu: d.menu }); if (r?.id === x.id && !dirty) { menu = structuredClone(d.menu); if (tab === 'menu' && !app.contains(document.activeElement)) editor(board.box); } } catch {}
 }
 
@@ -273,16 +279,16 @@ async function persist() {
   const no = board.lines.lack(); if (no) return toast(no);
   board.btn.disabled = true;
   try {
-    const was = live(), x = r, list = estimate(menu), d = await call('save_menu', { p_id: r.id, p_menu: payload(menu), p_rev: r.rev });
+    const was = live(), x = r, left = estimate(menu), d = await call('save_menu', { p_id: r.id, p_menu: payload(menu), p_rev: r.rev });
     Object.assign(r, { rev: d.rev, item_count: d.item_count, menu: d.menu }); menu = structuredClone(d.menu); dirty = false; draft.drop(r.id); r.published_at ||= live() ? new Date().toISOString() : null;
     board.save.classList.remove('on'); board.status(); if (tab === 'menu') editor(board.box);
-    toast(live() ? (was ? 'اتنشر' : 'مبروك، المنيو بقى ظاهر للزباين') : 'اتحفظ'); if (list.length) better(x, d.menu, list.length);
+    toast(live() ? (was ? 'اتنشر' : 'مبروك، المنيو بقى ظاهر للزباين') : 'اتحفظ'); better(x, d.menu, left);
   } catch (e) { toast(e.message); } finally { board.btn.disabled = false; }
 }
 function editor(box) {
   const view = el('div'); if (!menu.length) menu.push({ name: '', items: [blank()] });
   refresh = () => renderMenu(view, { ...r, menu: menu.map(c => ({ ...c, items: c.items.filter(i => i.name.trim()) })) }, { preview: true });
-  const ed = board.lines = lines(menu, { max: me.max_items, maxCats: me.max_categories, say: toast, changed: touch });
+  const ed = board.lines = lines(menu, { max: me.max_items, maxCats: me.max_categories, say: toast, changed: touch, think, eager: dirty });
   // what was typed before the page closed. Offered only over the same menu it was typed on
   const old = !dirty && draft.get(r.id), saved = el('div');
   if (old && JSON.stringify(old.menu) !== JSON.stringify(r.menu)) {
@@ -297,8 +303,8 @@ function editor(box) {
   box.replaceChildren(work); look(); refresh();
 }
 function pasteBox(done) {
-  const d = el('dialog', { class: 'ask paste', 'aria-labelledby': 'pst' }), msg = err(), box = el('textarea', { class: 'in', rows: 9, 'aria-label': 'الأصناف مكتوبة', placeholder: 'مشويات\nكفتة على الفحم 260\nشيش طاووق 130' }); d.addEventListener('close', () => d.remove());
-  d.append(el('h2', { id: 'pst' }, 'الصق الأصناف'), el('p', {}, 'كل صنف في سطر ومعاه سعره.'), box, msg, el('div', { class: 'ask-b' }, el('button', { class: 'btn', type: 'button', onclick: () => { const c = pasted(box.value); if (!c.length) { msg.textContent = 'مالقيناش أصناف. اكتب كل صنف في سطر ومعاه سعره.'; return; } d.close(); done(c); } }, 'رتّبها'), el('button', { class: 'btn line', type: 'button', onclick: () => d.close() }, 'رجوع')));
+  const d = el('dialog', { class: 'ask paste', 'aria-labelledby': 'pst' }), msg = err(), box = el('textarea', { class: 'in', rows: 9, 'aria-label': 'الأصناف مكتوبة', placeholder: 'مشويات\nكفتة على الفحم (نص كيلو مع عيش وسلطة) 260\nشيش طاووق (ربع كيلو) 130' }); d.addEventListener('close', () => d.remove());
+  d.append(el('h2', { id: 'pst' }, 'الصق الأصناف'), ...how(), box, msg, el('div', { class: 'ask-b' }, el('button', { class: 'btn', type: 'button', onclick: () => { const c = pasted(box.value); if (!c.length) { msg.textContent = 'مالقيناش أصناف. اكتب كل صنف في سطر ومعاه سعره.'; return; } d.close(); done(c); } }, 'رتّبها'), el('button', { class: 'btn line', type: 'button', onclick: () => d.close() }, 'رجوع')));
   document.body.append(d); d.showModal(); box.focus();
 }
 const upsell = () => el('div', { class: 'up' }, el('div', {}, el('h2', {}, 'عايز الزبون يطلب من الموبايل؟'), el('p', {}, 'المنيو ده للعرض بس. مطل استوديو بيعملك موقع بطلبات وتوصيل وصور ودومين باسم مطعمك.')), el('a', { class: 'btn', href: STUDIO + '/#contact' }, 'اطلب موقع لمطعمك'));

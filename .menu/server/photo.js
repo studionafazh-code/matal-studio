@@ -6,7 +6,8 @@ Return {"sections":[{"name":"section title as printed, or empty","items":[{"name
 - If a dish has several sizes or prices, make one item for each and put the size after the name in brackets.
 - "price" is digits only, as printed. If the price is missing, cut, blurred, covered, crossed out or could be read in two ways, return "" and "sure":0. Do not guess a price from other dishes.
 - "sure" is 1 only when every digit is clearly readable.
-- "desc" is only text printed under or beside the dish. Leave out phone numbers, addresses, social accounts and offers without a dish.
+- "name" is only the short name of the dish. Everything printed after it that explains it (ingredients, how it is cooked, weight, what comes with it), on the same line, under it or in brackets, goes in "desc" and never in "name". Example: "كفتة على الفحم لحم ضاني متبل ومشوي على الفحم" is name "كفتة على الفحم" and desc "لحم ضاني متبل ومشوي على الفحم".
+- "desc" is only printed text, or "". Leave out phone numbers, addresses, social accounts and offers without a dish.
 - If the photo is not a menu, return {"sections":[]}.`;
 const digits = s => String(s ?? '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.').trim();
 const line = (s, n) => (typeof s === 'string' ? s : '').replace(/[<>\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -17,9 +18,11 @@ export function tidy(j) {
   for (const s of (Array.isArray(j?.sections) ? j.sections : []).slice(0, 15)) {
     const items = [];
     for (const i of Array.isArray(s?.items) ? s.items : []) {
-      const name = line(i?.name, 60); if (!name || ++n > 100) continue;
+      let name = line(i?.name, 140); if (!name || ++n > 100) continue;
       const p = digits(i.price), ok = (i.sure === 1 || i.sure === true) && /^\d{1,6}(\.\d{1,2})?$/.test(p) && +p > 0;
-      items.push({ name, desc: line(i.desc, 140), price: ok ? +p : '', ...(!ok && { odd: true }) });
+      // brackets left in the name: a size of a word or two stays, a description moves to its place
+      let desc = line(i.desc, 140); if (!desc) { const m = name.match(/^(.{2,}?)\s*\(([^()]*)\)?$/); if (m && m[2].trim().split(' ').length > 2) { name = m[1]; desc = m[2].trim(); } }
+      items.push({ name: name.slice(0, 60).trim(), desc, price: ok ? +p : '', ...(!ok && { odd: true }) });
     }
     if (items.length) out.push({ name: line(s.name, 40), items });
   }

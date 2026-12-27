@@ -1,4 +1,4 @@
-// The cashier: the owner's own pages without the settings. The shop's number and a name first, once, then straight to stamping.
+// The cashier: the owner's own customers page and nothing else. The shop's number and a name first, once, then straight to the customers.
 // Every rule is checked again on the server.
 import { el, $, call, live, store, digits, ask, html, MARK, NO_SHOP, slugOf, watchErrors } from './kit.js';
 import { desk, field, SAY as DESK } from './desk.js';
@@ -50,7 +50,7 @@ export async function start(root) {
       msg.textContent = r.error === 'too_many' ? 'محاولات كتير غلط. استنى 10 دقايق، أو اطلب كود جديد من صاحب المحل.' : say(r.error); (r.error === 'bad_staff' ? me : pin).select();
     } }, el('h1', {}, shop?.name || 'دخول الكاشير'), field('كود الكاشير', pin, '6 أرقام، بتاخدهم من صاحب المحل.'), meBox, btn, msg)); pin.focus();
   }
-  function open() { close?.(); close = live('s.' + token, m => { if (m.kind === 'out') out('صاحب المحل خرّجك. كلّمه لو محتاج تدخل.'); }); document.title = 'كاشير ' + shop.name; d.go('stamp'); }
+  function open() { close?.(); close = live('s.' + token, m => { if (m.kind === 'out') out('صاحب المحل خرّجك. كلّمه لو محتاج تدخل.'); }); document.title = 'كاشير ' + shop.name; d.go('people'); }
 
   root.replaceChildren(el('section', { class: 'wait' }, el('p', { role: 'status' }, 'ثانية…')));
   const r = token ? await call('s/me', {}, 'Staff ' + token) : await call('s/shop', { slug });
