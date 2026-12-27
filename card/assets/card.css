@@ -184,4 +184,31 @@ aside .lines .btn{width:100%}
 .signed .top h1{font-size:clamp(1.6rem,4vw,2.6rem);overflow-wrap:anywhere}.top .nums{margin-top:1rem}.top .now{margin-top:.8rem}.try .count{text-align:center;margin:0}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);margin:0;border-block:1px solid #ddd3c0}.nums>div{padding:.7rem .4rem;text-align:center;display:grid}.nums>div+div{border-inline-start:1px solid #ddd3c0}.nums dt{color:var(--muted);font-weight:600;font-size:.9rem;order:2}.nums dd{margin:0;font-size:1.6rem;font-weight:700;line-height:1.3}
 .now{font-weight:700;color:var(--green)}
+
+
+/* ===== making a card: the card, two fields, one button ===== */
+#mk{min-width:0}.mk,.made{display:grid;gap:1rem;width:min(400px,100%);margin-inline:auto}.made h1{text-align:center}
+.face{border:0;background:none;padding:0;width:100%;display:block;text-align:start;border-radius:20px}.tip{text-align:center;color:var(--muted);font-size:.93rem;font-weight:600;margin-top:-.5rem}
+.mk form,.mk .one{display:grid;gap:.9rem}.mk .in{border-color:var(--rim);min-height:54px}.mk .btn{border-radius:12px}.mk .msg:empty{display:none}.mk .auth .btn{width:auto}
+.dress{display:grid;gap:1.1rem}.dress .cd,.mailing .cd{max-width:230px}.dress .cd-slots li,.mailing .cd-slots li{max-width:38px}.dress .cd-slots,.mailing .cd-slots{gap:6px;padding:8px}.dress .cd-side,.mailing .cd-side{padding:9px}.dress .cd-front,.mailing .cd-front{gap:6px}.dress .st,.mailing .st{border-width:2px}
+@media(max-width:800px){.mk .cd{max-width:260px}.mk .cd-slots li{max-width:40px}.mk .cd-slots{gap:6px;padding:7px}.mk .cd-side{padding:9px}.mk .cd-front{gap:6px}.mk .cd-front header{min-height:28px}.mk .cd-name{font-size:1.15rem}.mk .cd-left{font-size:1rem}.mk .cd-prize{font-size:.88rem}.mk .st{border-width:2px}.top{gap:.7rem;padding-top:0}.top h1{font-size:1.5rem}.top .say2{display:block;font-size:.98rem;margin-top:0}.mk{gap:.7rem}.mk form{gap:.7rem}.mk .tip{margin-top:-.3rem}.mk .in{min-height:50px}}
+.top .ctas{margin-top:1.2rem}#mk .kinds{margin:.9rem auto 0}.how>p{margin-top:1.8rem}
+/* ===== three tabs: under the thumb on a phone, in the top bar on a wide screen ===== */
+.tabs{display:flex}.tabs button{border:0;background:none;font-weight:700;color:var(--muted);min-height:58px;flex:1}.tabs button[aria-current]{color:var(--navy);box-shadow:inset 0 3px 0 var(--green)}
+@media(max-width:899px){.tabs{position:fixed;z-index:6;bottom:0;inset-inline:0;background:#fff;border-top:1.5px solid var(--rim);padding-bottom:env(safe-area-inset-bottom)}.tabs:not([hidden])~#nav{margin-inline-start:auto}body:has(.tabs:not([hidden])) .own{padding-bottom:6.5rem}body:has(.tabs:not([hidden])) #toast{bottom:calc(5rem + env(safe-area-inset-bottom))}}
+@media(min-width:900px){.tabs{gap:.4rem;margin-inline-end:auto}.tabs button{min-height:44px;padding:0 1.2em}.tabs button[aria-current]{box-shadow:inset 0 -3px 0 var(--green)}}
+/* ===== stamping ===== */
+.till{display:grid;gap:.9rem;width:min(460px,100%);margin-inline:auto}.till .cam{max-height:38svh;aspect-ratio:4/3}.till .cam.on::after{inset:10% 25%}
+.cam.ok{animation:ok 1.1s ease-out}@keyframes ok{0%{box-shadow:0 0 0 8px var(--green)}100%{box-shadow:0 0 0 0 transparent}}
+.no-cam{font-weight:600;color:var(--muted)}.till .field label{font-size:1rem;font-weight:700}.till .in{min-height:54px;font-size:1.15rem}.out .state{margin:0}
+.done{background:#fff;border:1.5px solid var(--rim);border-radius:16px;padding:1rem;display:grid;gap:.5rem;justify-items:center;text-align:center}.done.yes{background:var(--green);border-color:var(--green);color:#fff}
+.done h2{font-size:1.3rem;margin:0;overflow-wrap:anywhere}.done .n{font-size:1.5rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.done .two{width:100%;margin-top:.3rem}.done .two>:only-child{grid-column:1/-1}.done .sub{font-weight:600;color:var(--muted)}
+.done span.dots{grid-template-columns:repeat(var(--n),minmax(0,24px));justify-content:center;width:100%}.done.yes span.dots{color:#fff}.done.yes span.dots i{border-color:rgb(255 255 255/.7)}.done.yes span.dots i.on{background:#fff;color:var(--green)}.own .done.yes .btn.line{box-shadow:none;color:var(--navy)}
+.done.yes h2::before{content:"";display:inline-block;width:.42em;height:.8em;border:solid currentColor;border-width:0 .16em .16em 0;transform:rotate(45deg) translate(-.1em,-.12em);margin-inline-end:.55em}
+/* ===== settings ===== */
+.acts.sheet{background:#fff;border:1.5px solid var(--rim);border-radius:16px;overflow:hidden;display:grid;gap:0;margin:0}.sheet button{background:none;border:0;border-top:1px solid #ddd3c0;text-align:start;padding:.75rem 1rem;min-height:52px;display:grid;gap:0;align-content:center}.sheet button:first-child{border-top:0}.sheet button:hover{background:var(--soft)}.sheet small{color:var(--muted);font-weight:500}.sheet button:focus-visible{outline-offset:-3px}
+/* the customer's "more" */
+details.more{margin-top:12px}details.more[open]{padding-bottom:.6rem}details.more>:not(summary){padding-bottom:1rem;display:grid;gap:.45rem}details.more small{color:var(--muted)}
+.mk .cd-side:not(.cd-front){display:none}
+.mk .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.mk .pick legend{margin-bottom:.25rem}.mk .pick label>span{min-height:44px;padding:0 .2em;font-size:.9rem;text-align:center}
 [hidden]{display:none!important}

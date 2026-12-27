@@ -8,7 +8,7 @@ for (const f of ['index.html', '404.html', 'matal-menu-3d.webp', 'card', 'menu']
 const edit = (f, fn) => { const p = join(out, f), a = readFileSync(p, 'utf8'), b = fn(a); if (a === b) throw new Error('nothing to change in ' + f); writeFileSync(p, b); };
 const one = (s, re, v) => { if (!re.test(s)) throw new Error('missing ' + re); return s.replace(re, v); };
 edit('card/assets/config.js', s => one(one(one(one(one(s, /HOME = '[^']+'/, "HOME = location.origin + '/card'"), /API = '[^']+'/, 'API = location.origin'), /SB_URL = '[^']+'/, `SB_URL = '${SB}'`), /SB_KEY = '[^']+'/, `SB_KEY = '${KEY}'`), /AUTH = '[^']+'/, "AUTH = 'matalcard_trial_auth'"));
-edit('index.html', s => s.replace('const CARD_LIVE = false', 'const CARD_LIVE = true'));
+
 for (const f of ['card/app.html', 'card/index.html']) edit(f, s => s.replaceAll('https://uozhjhdulsllldgihyzb.supabase.co', SB));
 // The pages travel inside the server's own file, so one upload carries everything
 const TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8' }, files = {};

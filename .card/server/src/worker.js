@@ -13,7 +13,7 @@ class Bad extends Error { constructor(code, status = 400) { super(code); this.co
 
 // what the database may say out loud. Anything else is logged and answered with "busy"
 const KNOWN = { session: 401, not_signed_in: 401, banned: 403, forbidden: 403, not_yours: 403, no_shop: 404, bad_request: 400, ticket_old: 409, complete: 409, cooldown: 409, too_much: 409, not_complete: 409, undo_late: 409, undo_gift: 409,
-  shops_full: 409, bad_name: 400, bad_reward: 400, bad_who: 400, bad_staff: 400, need_who: 409, need_live: 409, slug_taken: 409, suspended: 403 };
+  shops_full: 409, bad_name: 400, bad_reward: 400, bad_who: 400, bad_staff: 400, need_who: 409, need_live: 409, slug_taken: 409, suspended: 403, paused: 409 };
 const SOFT = { no_shop: 404, no_card: 404, too_many: 429, bad_pin: 401, stopped: 403, code_old: 409, other_shop: 409 };
 
 async function rpc(env, fn, args = {}, auth) {
@@ -91,6 +91,11 @@ async function copyOf(env, day) {
 const latin = s => str(s, 40).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\D/g, '');
 const query = v => { const q = str(v, 60), n = latin(q); return n && !/\p{L}/u.test(q) ? n : q; }; // a number however it is typed, or a name
 const id = v => { if (!UUID.test(v || '')) throw new Bad('bad_request'); return v; };
+const picture = async v => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(v, 60).trim()); return q && sha(q[1]); }; // the changing picture on a customer's phone
+const had = v => Number.isInteger(v) ? v : -1;
+// the customer sees it at once. "code": the picture on their screen has just been used
+const seen = (x, r) => { const to = r._room && 'c:' + r._room; if (r.did === 'stamp') tell(x.env, x.ctx, to, { kind: 'stamp', card: r.card }); if (r.ticket) tell(x.env, x.ctx, to, { kind: 'code' }); return r; };
+const gone = (x, r) => { tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; };
 const event = v => { if (!Number.isSafeInteger(v) || v < 1) throw new Bad('bad_request'); return v; };
 const design = b => ({ name: str(b.name, 80), kind: str(b.kind, 20), color: str(b.color, 7), stamp: str(b.stamp, 20), logo: str(b.logo, 90001), goal: Number(b.goal) | 0, reward: str(b.reward, 80), cooldown: Number(b.cooldown) | 0, max: Number(b.max) | 0 });
 
@@ -106,6 +111,9 @@ const ROUTES = {
   's/who': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_who', { p_session: h, p_who: str(b.who, 40) })],
   's/out': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_logout', { p_session: h })],
   's/scan': ['Staff', async (b, h, { env, ctx }) => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(b.code, 60).trim()), n = q ? null : latin(b.code); if (!q && n.length !== 6) return { error: 'code_old' }; const r = await rpc(env, 'card_scan', { p_session: h, p_qr_hash: q ? await sha(q[1]) : null, p_num: n }); tell(env, ctx, r._room && 'c:' + r._room, { kind: 'code' }); return r; }],
+  's/stamp': ['Staff', async (b, h, x) => { const q = await picture(b.code); return q ? seen(x, await rpc(x.env, 'card_till_stamp', { p_session: h, p_qr_hash: q })) : { error: 'code_old' }; }],
+  's/press': ['Staff', async (b, h, x) => seen(x, await rpc(x.env, 'card_till_press', { p_session: h, p_code: str(b.code, 5), p_had: had(b.had) }))],
+  's/undo': ['Staff', async (b, h, x) => gone(x, await rpc(x.env, 'card_till_undo', { p_session: h, p_event: event(b.event) }))],
   's/people': ['Staff', (b, h, { env }) => rpc(env, 'card_till_people', { p_session: h, p_q: query(b.q) })],
   's/person': ['Staff', async (b, h, { env }) => { const r = await rpc(env, 'card_till_person', { p_session: h, p_code: str(b.code, 5) }); return r._seed ? { ...r, token: await linkOf(env, r._seed) } : r; }],
   's/set': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_till_set', { p_session: h, p_code: str(b.code, 5), p_do: str(b.do, 5), p_had: Number.isInteger(b.had) ? b.had : -1 }); if (!r.changed) tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: b.do === 'add' ? 'stamp' : 'undo', card: r.card }); return r; }],
@@ -117,6 +125,11 @@ const ROUTES = {
   'o/person': ['Bearer', async (b, h, { env, auth }) => { const r = await rpc(env, 'card_person', { p_shop: id(b.shop), p_code: str(b.code, 5) }, auth); return r._seed ? { ...r, token: await linkOf(env, r._seed) } : r; }],
   'o/add': ['Bearer', async (b, h, { env, auth }) => { const { seed, token, hash } = await made(env), r = await rpc(env, 'card_person_new', { p_shop: id(b.shop), p_hash: hash, p_seed: seed, p_name: str(b.name, 60) }, auth); return r.error ? r : { ...r, token }; }],
   'o/set': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_person_set', { p_shop: id(b.shop), p_code: str(b.code, 5), p_do: str(b.do, 5) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: b.do === 'add' ? 'stamp' : 'undo', card: r.card }); return r; }],
+  'o/stamp': ['Bearer', async (b, h, x) => { const q = await picture(b.code); return q ? seen(x, await rpc(x.env, 'card_owner_stamp', { p_shop: id(b.shop), p_qr_hash: q }, x.auth)) : { error: 'code_old' }; }],
+  'o/press': ['Bearer', async (b, h, x) => seen(x, await rpc(x.env, 'card_owner_press', { p_shop: id(b.shop), p_code: str(b.code, 5), p_had: had(b.had) }, x.auth))],
+  'o/scan': ['Bearer', async (b, h, x) => { const n = latin(b.code); return n.length === 6 ? seen(x, await rpc(x.env, 'card_owner_look', { p_shop: id(b.shop), p_num: n }, x.auth)) : { error: 'code_old' }; }],
+  'o/redeem': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_owner_redeem', { p_shop: id(b.shop), p_ticket: id(b.ticket) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'reward', card: r.card, reward: r.reward }); return r; }],
+  'o/menu-name': ['Bearer', async (b, h, { env, auth }) => ({ name: await rpc(env, 'card_menu_name', {}, auth) || '' })],
   'o/history': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_history', { p_shop: id(b.shop), p_before: b.before ? event(b.before) : null, p_who: str(b.who, 40) }, auth)],
   'o/slug': ['Bearer', async (b, h, { env, auth }) => ({ free: await rpc(env, 'card_slug_free', { p_slug: str(b.slug, 40) }, auth) })],
   'o/create': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_create', { d: { ...design(b), slug: str(b.slug, 40), tz: str(b.tz, 60) } }, auth)],

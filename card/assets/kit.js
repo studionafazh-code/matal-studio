@@ -39,7 +39,7 @@ export function watchErrors(place) { const send = c => { if (oops++ < 3) call('o
 
 export function toast(text) { let t = $('#toast'); if (!t) document.body.append(t = el('div', { id: 'toast', role: 'status' })); t.textContent = text; t.classList.add('on'); clearTimeout(t.t); t.t = setTimeout(() => t.classList.remove('on'), 3600); }
 export const ask = ({ title, text, yes, no = 'رجوع', body }) => new Promise(done => {
-  const d = el('dialog', { class: 'ask', 'aria-labelledby': 'ask-t' }, el('form', { method: 'dialog' }, el('h2', { id: 'ask-t' }, title), text && el('p', {}, text), body, el('div', { class: 'ask-b' }, yes && el('button', { class: 'btn', value: 'yes' }, yes), el('button', { class: 'btn line', value: 'no' }, no))));
+  const d = el('dialog', { class: 'ask', 'aria-labelledby': 'ask-t' }, el('form', { method: 'dialog' }, el('h2', { id: 'ask-t' }, title), text && el('p', {}, text), body, el('div', { class: 'ask-b' }, yes && el('button', { class: 'btn', value: 'yes' }, yes), no && el('button', { class: 'btn line', value: 'no' }, no))));
   d.addEventListener('close', () => { d.remove(); done(d.returnValue === 'yes'); }); d.addEventListener('click', e => { if (e.target === d) d.close('no'); }); document.body.append(d); d.showModal();
 });
 

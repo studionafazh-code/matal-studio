@@ -4,7 +4,7 @@ create table private.config(key text primary key, value text);
 insert into private.config values('daily_email_cap','30'),('daily_new_email_cap','20'),('mail_user','studio@example.com');
 create table private.blocks(canonical_email text primary key, reason text, created_at timestamptz default now());
 create table private.otp_requests(id bigint generated always as identity, canonical_email text, ip text, created_at timestamptz default now(), kind text);
-create table public.restaurants(id uuid primary key default gen_random_uuid(), canonical_email text);
+create table public.restaurants(id uuid primary key default gen_random_uuid(), canonical_email text, owner_id uuid, name text, created_at timestamptz default now());
 alter table private.config enable row level security; alter table private.blocks enable row level security; alter table private.otp_requests enable row level security; alter table public.restaurants enable row level security;
 create function private.cfg(k text) returns int language sql stable set search_path='' as $$ select value::int from private.config where key=k $$;
 create function private.canon(e text) returns text language plpgsql immutable set search_path='' as $$

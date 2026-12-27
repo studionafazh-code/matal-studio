@@ -25,32 +25,26 @@ export async function start(root) {
     return fresh();
   }
   const deadLink = () => root.replaceChildren(el('section', { class: 'gone' }, el('h1', {}, 'اللينك ده مش شغال'), el('p', {}, 'افتح رسالة الواتساب الأصلية ودوس على اللينك منها. لو مش لاقيها، ابدأ كارت جديد.'), el('button', { class: 'btn', onclick: fresh }, 'ابدأ كارت جديد')));
-  // a new card asks for one thing, and even that can be skipped
+  // a new card opens by itself. The name can be written later, or never
   async function fresh() {
-    const s = await call('s/shop', { slug }); if (s.error === 'no_shop') return gone(); if (s.error) return stuck(s.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : 'الكارت ما فتحش. جرّب تاني.', fresh);
-    const name = el('input', { class: 'in', id: 'my', maxlength: 30, autocomplete: 'given-name' }), msg = el('p', { class: 'say bad', role: 'status' }), btn = el('button', { class: 'btn wa' }, 'افتح الكارت'), skip = el('button', { class: 'btn quiet', type: 'button', onclick: () => go('') }, 'من غير اسم');
-    const go = async n => {
-      btn.disabled = skip.disabled = true; msg.textContent = ''; const r = await call('c/open', { slug, name: n });
-      if (r.card) { keep(r.token); return show(r); } if (r.error === 'no_shop') return gone(); btn.disabled = skip.disabled = false;
-      msg.textContent = r.error === 'too_many' ? 'ناس كتير بتفتح كروت دلوقتي. استنى دقيقتين وجرّب تاني.' : r.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : 'الكارت ما فتحش. جرّب تاني.';
-    };
-    document.title = 'كارت ' + s.shop.name; root.className = 'mine'; wear(root, s.shop.color);
-    root.replaceChildren(el('form', { class: 'hello', onsubmit: e => { e.preventDefault(); go(name.value); } }, el('h1', {}, 'كارت ', el('bdi', {}, s.shop.name)), el('div', { class: 'field' }, el('label', { for: 'my' }, 'اسمك'), name, el('small', {}, 'عشان الكاشير يلاقي كارتك بسرعة. مش محتاجين رقم موبايل ولا إيميل.')), btn, skip, msg));
+    root.className = ''; root.replaceChildren(el('section', { class: 'wait' }, el('p', { role: 'status' }, 'بنفتح كارتك…'))); const r = await call('c/open', { slug, name: '' });
+    if (r.card) { keep(r.token); return show(r); } if (r.error === 'no_shop') return gone();
+    stuck(r.error === 'too_many' ? 'ناس كتير بتفتح كروت دلوقتي. استنى دقيقتين وجرّب تاني.' : r.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : 'الكارت ما فتحش. جرّب تاني.', fresh);
   }
 
   function show({ shop, card }) {
     document.title = 'كارت ' + shop.name; root.className = 'mine'; wear(root, shop.color);
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', shop.color);
     view = cardView(shop, card);
-    const qr = el('div', { class: 'code-qr' }), num = el('b'), got = el('p', { class: 'code-s' }), box = el('section', { class: 'code off', 'aria-label': 'كودك' }, qr, el('div', {}, el('h2', {}, 'كودك'), el('p', { class: 'code-n' }, card.code), got, el('small', { class: 'code-h' }, 'قوله للكاشير أو وريه الصورة.'), el('p', { class: 'code-g' }, 'رقم الهدية ', num, el('small', {}, 'بيتغير كل دقيقة'))));
+    const qr = el('div', { class: 'code-qr' }), num = el('b'), got = el('p', { class: 'code-s' }), box = el('section', { class: 'code off', 'aria-label': 'كودك' }, qr, el('div', {}, el('h2', {}, 'كودك'), el('p', { class: 'code-n' }, card.code), got, el('small', { class: 'code-h' }, 'وري الصورة دي للكاشير.'), el('p', { class: 'code-g' }, 'رقم الهدية ', num, el('small', {}, 'بيتغير كل دقيقة'))));
     const count = c => { got.textContent = `معاك ${c.stamps} من ${c.goal}`; box.classList.toggle('full', c.status === 'complete'); }; count(card);
     const name = el('input', { class: 'in', id: 'nm', maxlength: 30, autocomplete: 'given-name', value: card.name });
     const ios = /iPhone|iPad/.test(navigator.userAgent);
     root.replaceChildren(view.root, box,
       el('a', { class: 'btn wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`كارتي في ${shop.name}:\n${link()}\nاللينك ده بيفتح نفس الكارت من أي موبايل. ابعته لنفسك بس.`) }, 'احفظ الكارت على واتساب'),
-      el('div', { class: 'more' },
-        el('details', {}, el('summary', {}, 'حط الكارت على شاشة موبايلك'), el('div', {}, el('p', {}, ios ? 'دوس زرار المشاركة تحت في سفاري، واختار "إضافة إلى الشاشة الرئيسية".' : 'افتح قايمة المتصفح (التلات نقط فوق)، واختار "إضافة إلى الشاشة الرئيسية".'))),
-        el('details', {}, el('summary', {}, card.name ? 'غيّر اسمك' : 'اكتب اسمك (اختياري)'), el('form', { onsubmit: async e => { e.preventDefault(); const r = await call('c/name', { name: name.value }, auth()); toast(r.card ? 'اسمك اتحفظ.' : 'الاسم ما اتحفظش. جرّب تاني.'); } }, el('p', {}, el('label', { for: 'nm' }, 'الكاشير بيدوّر عليك بيه لو نسيت كودك.')), el('div', { class: 'row' }, name, el('button', { class: 'btn' }, 'احفظ'))))),
+      el('details', { class: 'more' }, el('summary', {}, 'أكتر'),
+        el('form', { onsubmit: async e => { e.preventDefault(); const r = await call('c/name', { name: name.value }, auth()); toast(r.card ? 'اسمك اتحفظ.' : 'الاسم ما اتحفظش. جرّب تاني.'); } }, el('label', { for: 'nm' }, 'اسمك (اختياري)'), el('div', { class: 'row' }, name, el('button', { class: 'btn' }, 'احفظ')), el('small', {}, 'الكاشير بيدوّر عليك بيه لو نسيت كودك.')),
+        el('div', {}, el('b', {}, 'حط الكارت على شاشة موبايلك'), el('p', {}, ios ? 'دوس زرار المشاركة تحت في سفاري، واختار "إضافة إلى الشاشة الرئيسية".' : 'افتح قايمة المتصفح (التلات نقط فوق)، واختار "إضافة إلى الشاشة الرئيسية".'))),
       el('footer', {}, el('p', {}, 'مابنطلبش رقم موبايلك ولا إيميلك. الكارت بيحفظ اسمك وأختامك بس.'), el('p', {}, el('a', { href: BASE }, 'معمول بـ مطل'))));
 
     const draw = c => { if (!c || c.error) return; view.set(c); count(c); };

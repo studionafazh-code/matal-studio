@@ -159,3 +159,38 @@ test('أسماء غريبة: تتنضف', async () => {
   const s = await shop({ name: '<b>كافيه</b>\u202e  الركن' }); assert.equal(s.name, 'b كافيه /b الركن');
   await err(shop({ slug: 'demo' }), 'slug_taken'); await err(shop({ logo: 'data:image/svg+xml;base64,AAAA' }), 'bad_request'); await err(shop({ goal: 13 }), 'bad_request');
 });
+
+// ===== the scan is the stamp =====
+const pic = async h => sha((await call('card_code', [G, h])).qr.slice(7)), hit = (s, q, ses = s.ses) => call('card_till_stamp', [G, ses, q]), mineHit = (s, q) => call('card_owner_stamp', [G, s.id, q], s.uid);
+test('المسح يختم على طول، ونفس الكود مرة تانية أو كود جديد في نفس الزيارة مايختمش', async () => {
+  const s = await shop(), h = await card(s, 'أحمد'), a = await pic(h), r = await hit(s, a); assert.deepEqual([r.did, r.card.stamps, r.more, typeof r.event, typeof r.ticket], ['stamp', 1, true, 'number', 'string']);
+  const b = await hit(s, a); assert.deepEqual([b.did, b.card.stamps, b.event], ['again', 1, r.event]); const c = await hit(s, await pic(h)); assert.deepEqual([c.did, c.card.stamps, c.event], ['again', 1, r.event]); assert.equal((await now(h)).stamps, 1);
+  await cool(h); await q("update public.cards set last_stamp_at=last_stamp_at-interval '3 hours' where recovery_hash=$1", [h]); assert.equal((await hit(s, a)).error, 'code_old'); const d = await hit(s, await pic(h)); assert.deepEqual([d.did, d.card.stamps], ['stamp', 2]);
+  assert.deepEqual((await q("select via,who from public.card_events where shop_id=$1 and kind='stamp' order by id", [s.id])), [{ via: 'live', who: 'أحمد' }, { via: 'live', who: 'أحمد' }]);
+});
+test('كاشيرين وصاحب المحل على نفس الكود في نفس اللحظة: ختم واحد (20 مرة، حتى من غير وقت بين الزيارات)', async () => {
+  const s = await shop(), two = await login(s); await call('card_save', [G, s.id, { ...s, cooldown: 0, max: 12, goal: 12 }], s.uid);
+  for (let i = 0; i < 20; i++) { const h = await card(s), a = await pic(h), b = await pic(h), r = await Promise.all([hit(s, a), hit(s, a, two), mineHit(s, a), hit(s, b), mineHit(s, b), hit(s, b, two)]); assert.equal(r.filter(x => x.did === 'stamp').length, 1, JSON.stringify(r)); assert.equal((await now(h)).stamps, 1); await q('delete from public.card_limits'); }
+});
+test('ختم كمان لحد الأقصى، والإلغاء يرجّع العدد، والدوسة اللي اتبعتت مرتين ختم واحد', async () => {
+  const s = await shop(), h = await card(s), press2 = (c, had) => call('card_till_press', [G, s.ses, c.code, had]); let r = await hit(s, await pic(h));
+  const twice = await Promise.all([press2(r.card, 1), press2(r.card, 1)]); assert.deepEqual(twice.map(x => x.did).sort(), ['changed', 'stamp']); r = await press2(r.card, 2); assert.deepEqual([r.did, r.card.stamps, r.more], ['stamp', 3, false]); await err(press2(r.card, 3), 'cooldown');
+  const u = await call('card_till_undo', [G, s.ses, r.event]); assert.equal(u.card.stamps, 2); await err(call('card_till_undo', [G, s.ses, r.event]), 'undo_late'); assert.equal((await now(h)).stamps, 2);
+  const other = await login(s, s.pin, 'منى'), z = await shop(), e = (await hit(s, await pic(h))).event; await err(call('card_till_undo', [G, z.ses, e]), 'undo_late'); assert.equal((await call('card_till_undo', [G, other, e])).card.stamps, 1);
+});
+test('الختم الملغي مايحسبش زيارة: المسح بعده يختم', async () => { const s = await shop(), h = await card(s), r = await hit(s, await pic(h)); await call('card_till_undo', [G, s.ses, r.event]); const b = await hit(s, await pic(h)); assert.deepEqual([b.did, b.card.stamps], ['stamp', 1]); });
+test('الكارت اللي كمل: المسح يقول الهدية ومايختمش، والهدية مرة واحدة ومن موبايل الزبون بس، عند الكاشير وعند صاحب المحل', async () => {
+  for (const mine of [false, true]) {
+    const s = await shop(), h = await card(s), give = t => mine ? call('card_owner_redeem', [G, s.id, t], s.uid) : call('card_redeem', [G, s.ses, t]), scanIt = async () => (mine ? mineHit : hit)(s, await pic(h));
+    await q("update public.cards set stamps=5 where recovery_hash=$1", [h]); const last = await scanIt(); assert.deepEqual([last.did, last.card.status], ['stamp', 'complete']); const f = await scanIt(); assert.deepEqual([f.did, f.card.stamps], ['full', 6]);
+    if (mine) await err(give(last.ticket), 'ticket_old'); const r = await Promise.allSettled(Array.from({ length: 5 }, () => give(f.ticket))); assert.ok(r.every(x => x.status === 'fulfilled'), JSON.stringify(r[0])); assert.equal((await q("select count(*)::int n from public.card_events where shop_id=$1 and kind='reward'", [s.id]))[0].n, 1);
+    const c = await now(h); assert.deepEqual([c.stamps, c.round], [0, 2]); assert.equal((await scanIt()).did, 'again'); // the gift's own visit gives no new stamp
+    if (mine) { const n = (await call('card_code', [G, h])).num, l = await call('card_owner_look', [G, s.id, n], s.uid); assert.ok(l.ticket); assert.equal((await now(h)).stamps, 0); await err(give(l.ticket), 'not_complete'); assert.equal((await call('card_owner_look', [G, s.id, c.code], s.uid)).error, 'code_old'); }
+  }
+});
+test('الختم بالمسح: كل محل على كروته بس، والواقف مقفول، والمحاولات ليها حد', async () => {
+  const a = await shop(), b = await shop(), h = await card(b); assert.equal((await hit(a, await pic(h))).error, 'other_shop'); assert.equal((await mineHit(a, await pic(h))).error, 'other_shop'); await err(call('card_owner_stamp', [G, b.id, await pic(h)], a.uid), 'not_yours'); await err(call('card_owner_press', [G, b.id, (await now(h)).code, 0], a.uid), 'not_yours'); await err(call('card_owner_redeem', [G, b.id, randomUUID()], a.uid), 'not_yours');
+  const got = []; for (let i = 0; i < 13; i++) got.push((await hit(b, rnd())).error); assert.deepEqual([got[11], got[12]], ['code_old', 'too_many']); await q('delete from public.card_limits'); const old = await pic(h); await q("update public.card_codes set expires_at=now()-interval '1 second' where qr_hash=$1", [old]); assert.equal((await hit(b, old)).error, 'code_old');
+  await q("update public.card_sessions set who='' where token_hash=$1", [b.ses]); await err(hit(b, await pic(h)), 'need_who'); await call('card_pause', [G, b.id, true], b.uid); await err(mineHit(b, rnd()), 'paused'); await err(hit(b, rnd()), 'no_shop'); assert.equal((await now(h).catch(() => ({ stamps: 0 })))?.stamps ?? 0, 0);
+});
+test('اسم المطعم في المنيو يتاخد لصاحبه بس', async () => { const s = await shop(), z = await shop(); await q("insert into public.restaurants(owner_id,name) values($1,'مشويات البيت')", [s.uid]); assert.equal(await call('card_menu_name', [G], s.uid), 'مشويات البيت'); assert.equal(await call('card_menu_name', [G], z.uid), null); });
