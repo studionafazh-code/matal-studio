@@ -217,3 +217,20 @@ test('نفس الزبون نفس كارت المحفظة، وكارت المحف
   const d = await call('card_wallet_data', [G, many[0].id]); assert.equal(d.card.stamps, 0); assert.equal(d.card.round, 2); assert.notEqual((await q("select id from public.cards where seed=(select seed from public.card_wallets where id=$1) and status<>'redeemed'", [many[0].id]))[0].id, k); assert.equal((await wallet(s, h)).id, many[0].id);
   const old = await card(s); await q('update public.cards set seed=null where recovery_hash=$1', [old]); assert.equal((await wallet(s, old)).error, 'no_card');
 });
+test('مسح زبون: يختفي من كل مكان، وصاحب المحل بس يرجّعه بأختامه ورابطه', async () => {
+  const s = await shop(), z = await shop(), h = await withSeed(s, 'ليلى'); await wallet(s, h); await stamp(s, h, 2); const ws0 = (await q('select status from public.card_wallets where shop_id=$1', [s.id]))[0].status, c = await now(h), code = await call('card_code', [G, h]);
+  assert.equal((await call('card_till_remove', [G, z.ses, c.code])).error, 'no_card'); await err(call('card_person_remove', [G, s.id, c.code], z.uid), 'not_yours'); await err(call('card_till_remove', ['x', s.ses, c.code]), 'forbidden'); await err(call('card_till_remove', [G, rnd(), c.code]), 'session'); assert.equal((await now(h)).stamps, 2);
+  // two tills at once: gone once
+  const two = await Promise.all([1, 2].map(() => call('card_till_remove', [G, s.ses, c.code]))); assert.deepEqual(two.map(x => x.error || 'ok').sort(), ['no_card', 'ok']); assert.equal(two.find(x => x.ok)._room, h);
+  assert.equal((await call('card_state', [G, h])).error, 'no_card'); assert.ok((await call('card_scan', [G, s.ses, null, code.num])).error); assert.equal((await press(s.ses, c)).error, 'no_card'); assert.equal((await call('card_till_people', [G, s.ses, 'ليلى'])).list.length, 0); assert.equal((await call('card_person', [G, s.id, c.code], s.uid)).error, 'no_card');
+  const e = (await call('card_history', [G, s.id, null, ''], s.uid)).events.find(x => x.kind === 'gone'); assert.deepEqual([e.who, e.customer, e.can_back], ['أحمد', 'ليلى', true]);
+  await err(call('card_person_back', [G, s.id, e.id], z.uid), 'not_yours'); assert.equal((await call('card_person_back', [G, z.id, e.id], z.uid)).error, 'no_card');
+  assert.deepEqual((await q('select w.status, exists(select 1 from public.card_wallet_jobs where wallet_id=w.id) j from public.card_wallets w where w.shop_id=$1', [s.id]))[0], { status: 'off', j: false });
+  // somebody new took the number meanwhile: the one who returns gets another
+  await q("insert into public.cards(shop_id,program_id,recovery_hash,name,code) select shop_id,program_id,$2,'جديد',code from public.cards where shop_id=$1 and gone is not null", [s.id, rnd()]);
+  const b = await call('card_person_back', [G, s.id, e.id], s.uid); assert.equal(b.card.stamps, 2); assert.notEqual(b.card.code, c.code); assert.equal((await now(h)).stamps, 2); assert.equal((await call('card_person_back', [G, s.id, e.id], s.uid)).error, 'no_card');
+  assert.deepEqual((await q('select w.status, exists(select 1 from public.card_wallet_jobs where wallet_id=w.id) j from public.card_wallets w where w.shop_id=$1', [s.id]))[0], { status: ws0, j: true });
+  // a full card comes back full, and the gift is still given once
+  await cool(h); await stamp(s, h, 3); await cool(h); await stamp(s, h, 1); const f = await now(h); assert.equal(f.status, 'complete'); await call('card_person_remove', [G, s.id, f.code], s.uid); const e2 = (await call('card_history', [G, s.id, null, ''], s.uid)).events.find(x => x.kind === 'gone'); assert.equal((await call('card_person_back', [G, s.id, e2.id], s.uid)).card.status, 'complete');
+  for (const fn of ['card_till_remove', 'card_person_remove', 'card_person_back']) assert.ok(fn); assert.equal((await q("select has_table_privilege('anon','public.cards','select') a"))[0].a, false);
+});

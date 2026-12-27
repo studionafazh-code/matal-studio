@@ -54,7 +54,7 @@ const room = (env, name) => env.ROOM.get(env.ROOM.idFromName(name));
 const tell = (env, ctx, name, msg) => name && ctx.waitUntil(room(env, name).fetch('https://room/push', { method: 'POST', body: JSON.stringify(msg) }).catch(() => {}));
 
 const kick = (env, ctx) => (env.APPLE_CERT || env.GOOGLE_KEY) && ctx.waitUntil(room(env, 'wallets').fetch('https://room/wallet').catch(() => {}));
-const MOVES = /^(c\/name|[so]\/(stamp|press|undo|set|redeem)|o\/(save|pause)|a\/suspend)$/; // the calls that can change what a wallet card shows
+const MOVES = /^(c\/name|[so]\/(stamp|press|undo|set|redeem|remove)|o\/(save|pause|back)|a\/suspend)$/; // the calls that can change what a wallet card shows
 
 async function live(req, env, url) {
   if (req.headers.get('upgrade') !== 'websocket' || !origins(env, url).includes(req.headers.get('origin'))) return json({ error: 'forbidden' }, 403);
@@ -103,6 +103,7 @@ const picture = async v => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(
 const had = v => Number.isInteger(v) ? v : -1;
 // the customer sees it at once. "code": the picture on their screen has just been used
 const seen = (x, r) => { const to = r._room && 'c:' + r._room; if (r.did === 'stamp') tell(x.env, x.ctx, to, { kind: 'stamp', card: r.card }); if (r.ticket) tell(x.env, x.ctx, to, { kind: 'code' }); return r; };
+const left = (x, r) => { tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'gone' }); return r; }; // the customer's open page says so at once
 const gone = (x, r) => { tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; };
 const event = v => { if (!Number.isSafeInteger(v) || v < 1) throw new Bad('bad_request'); return v; };
 const design = b => ({ name: str(b.name, 80), kind: str(b.kind, 20), color: str(b.color, 7), stamp: str(b.stamp, 20), logo: str(b.logo, 90001), goal: Number(b.goal) | 0, reward: str(b.reward, 80), cooldown: Number(b.cooldown) | 0, max: Number(b.max) | 0 });
@@ -127,6 +128,7 @@ const ROUTES = {
   's/person': ['Staff', async (b, h, { env }) => { const r = await rpc(env, 'card_till_person', { p_session: h, p_code: str(b.code, 5) }); return r._seed ? { ...r, token: await linkOf(env, r._seed) } : r; }],
   's/set': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_till_set', { p_session: h, p_code: str(b.code, 5), p_do: str(b.do, 5), p_had: Number.isInteger(b.had) ? b.had : -1 }); if (!r.changed) tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: b.do === 'add' ? 'stamp' : 'undo', card: r.card }); return r; }],
   's/add': ['Staff', async (b, h, { env }) => { const { seed, token, hash } = await made(env), r = await rpc(env, 'card_new', { p_session: h, p_hash: hash, p_name: str(b.name, 60), p_seed: seed }); return r.error ? r : { token, ...r }; }],
+  's/remove': ['Staff', async (b, h, x) => left(x, await rpc(x.env, 'card_till_remove', { p_session: h, p_code: str(b.code, 5) }))],
   's/redeem': ['Staff', async (b, h, x) => { const r = await rpc(x.env, 'card_redeem', { p_session: h, p_ticket: id(b.ticket) }); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'reward', card: r.card, reward: r.reward }); return r; }],
   'o/me': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_owner', {}, auth)],
   'o/board': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_board', { p_shop: id(b.shop) }, auth)],
@@ -137,6 +139,8 @@ const ROUTES = {
   'o/stamp': ['Bearer', async (b, h, x) => { const q = await picture(b.code); return q ? seen(x, await rpc(x.env, 'card_owner_stamp', { p_shop: id(b.shop), p_qr_hash: q }, x.auth)) : { error: 'code_old' }; }],
   'o/press': ['Bearer', async (b, h, x) => seen(x, await rpc(x.env, 'card_owner_press', { p_shop: id(b.shop), p_code: str(b.code, 5), p_had: had(b.had) }, x.auth))],
   'o/scan': ['Bearer', async (b, h, x) => { const w = await wallet.qrHash(b.code); if (w) return rpc(x.env, 'card_owner_wallet', { p_shop: id(b.shop), p_qr_hash: w }, x.auth); const n = latin(b.code); return n.length === 6 ? seen(x, await rpc(x.env, 'card_owner_look', { p_shop: id(b.shop), p_num: n }, x.auth)) : { error: 'code_old' }; }],
+  'o/remove': ['Bearer', async (b, h, x) => left(x, await rpc(x.env, 'card_person_remove', { p_shop: id(b.shop), p_code: str(b.code, 5) }, x.auth))],
+  'o/back': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_person_back', { p_shop: id(b.shop), p_event: event(b.event) }, auth)],
   'o/redeem': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_owner_redeem', { p_shop: id(b.shop), p_ticket: id(b.ticket) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'reward', card: r.card, reward: r.reward }); return r; }],
   'o/menu-name': ['Bearer', async (b, h, { env, auth }) => ({ name: await rpc(env, 'card_menu_name', {}, auth) || '' })],
   'o/history': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_history', { p_shop: id(b.shop), p_before: b.before ? event(b.before) : null, p_who: str(b.who, 40) }, auth)],

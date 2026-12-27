@@ -25,6 +25,7 @@ export async function start(root) {
     return fresh();
   }
   const deadLink = () => root.replaceChildren(el('section', { class: 'gone' }, el('h1', {}, 'اللينك ده مش شغال'), el('p', {}, 'افتح رسالة الواتساب الأصلية ودوس على اللينك منها. لو مش لاقيها، ابدأ كارت جديد.'), el('button', { class: 'btn', onclick: fresh }, 'ابدأ كارت جديد')));
+  const taken = () => { close?.(); clearTimeout(codeTimer); store.set(saved, ''); root.removeAttribute('style'); root.className = ''; root.replaceChildren(el('section', { class: 'gone' }, el('h1', {}, 'الكارت ده مابقاش شغال'), el('p', {}, 'المحل شاله من عنده. لو ده حصل بالغلط، كلّم المحل وهيرجّعه بأختامك.'), el('button', { class: 'btn', onclick: fresh }, 'ابدأ كارت جديد'))); };
   // a new card opens by itself. The name can be written later, or never
   async function fresh() {
     root.className = ''; root.replaceChildren(el('section', { class: 'wait' }, el('p', { role: 'status' }, 'بنفتح كارتك…'))); const r = await call('c/open', { slug, name: '' });
@@ -59,13 +60,14 @@ export async function start(root) {
     async function code() {
       clearTimeout(codeTimer); if (document.hidden) return;
       const r = await call('c/code', {}, auth());
-      if (r.error === 'no_shop' || r.error === 'no_card') return gone();
+      if (r.error === 'no_shop') return gone(); if (r.error === 'no_card') return taken();
       if (r.num) { num.textContent = r.num.replace(/(...)/, '$1 '); box.classList.remove('off'); codeEnds = Date.now() + r.seconds * 1000; codeTimer = setTimeout(code, r.seconds * 1000); }
       else { if (Date.now() > codeEnds + 45000) { box.classList.add('off'); num.textContent = r.error === 'net' ? 'مفيش إنترنت' : 'ثواني…'; } codeTimer = setTimeout(code, r.error === 'too_many' ? 15000 : 4000); }
     }
-    async function sync() { const r = await call('c/state', {}, auth()); if (r.error === 'no_shop') return gone(); if (r.card) { view.dress(r.shop); draw(r.card); } }
+    async function sync() { const r = await call('c/state', {}, auth()); if (r.error === 'no_shop') return gone(); if (r.error === 'no_card') return taken(); if (r.card) { view.dress(r.shop); draw(r.card); } }
     let first = true;
     close = live('c.' + token, m => {
+      if (m.kind === 'gone') return taken();
       if (m.kind === 'code') { codeEnds = 0; return code(); } // the one on the screen has just been used
       if (m.kind === 'reward') toast('ألف هنا! بدأنا لك كارت جديد.'); draw(m.card);
     }, ok => { up = ok; if (ok && !first) sync(); first = false; });

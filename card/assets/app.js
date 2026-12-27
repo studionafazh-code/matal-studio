@@ -72,10 +72,10 @@ const mine = desk({
 const page = mine.page, swap = s => { me.shops[me.shops.findIndex(x => x.id === s.id)] = shop = s; };
 
 // ===== the log: who did what, this shop only =====
-const DID = { stamp: e => stampsWord(e.count) + ' لـ ', undo: e => 'إلغاء ' + stampsWord(e.count) + ' من كارت ', reward: () => 'تسليم الهدية لـ ', new: () => 'كارت جديد لـ ', in: () => 'دخول صفحة الكاشير', out: () => 'خروج من صفحة الكاشير', shop: () => 'إنشاء المحل', edit: () => 'تعديل الكارت', code: () => 'كود كاشير جديد', stop: () => 'إيقاف كود الكاشير', start: () => 'تشغيل كود الكاشير', pause: () => 'إيقاف المحل', resume: () => 'تشغيل المحل', take: () => 'شال ختم من ', zero: () => 'بدأ من الأول لـ ' };
-function line(e) {
+const DID = { stamp: e => stampsWord(e.count) + ' لـ ', undo: e => 'إلغاء ' + stampsWord(e.count) + ' من كارت ', reward: () => 'تسليم الهدية لـ ', new: () => 'كارت جديد لـ ', in: () => 'دخول صفحة الكاشير', out: () => 'خروج من صفحة الكاشير', shop: () => 'إنشاء المحل', edit: () => 'تعديل الكارت', code: () => 'كود كاشير جديد', stop: () => 'إيقاف كود الكاشير', start: () => 'تشغيل كود الكاشير', pause: () => 'إيقاف المحل', resume: () => 'تشغيل المحل', take: () => 'شال ختم من ', zero: () => 'بدأ من الأول لـ ', gone: () => 'مسح ', back: () => 'رجّع ' };
+function line(e, again) {
   const more = [when(e.at), e.till && 'كاشير', e.undone && 'اتلغى', e.note].filter(Boolean).join('، ');
-  return el('li', {}, el('div', { class: 'ev' }, el('span', { class: e.undone ? 'un' : '' }, el('b', {}, el('bdi', {}, e.who || 'مش معروف')), ': ', (DID[e.kind] || (() => e.kind))(e), e.card && [el('bdi', {}, e.customer || 'زبون من غير اسم'), ` (${e.card})`]), el('small', {}, more)));
+  return el('li', {}, el('div', { class: 'ev' }, el('span', { class: e.undone ? 'un' : '' }, el('b', {}, el('bdi', {}, e.who || 'مش معروف')), ': ', (DID[e.kind] || (() => e.kind))(e), e.card && [el('bdi', {}, e.customer || 'زبون من غير اسم'), ` (${e.card})`]), el('small', {}, more)), e.can_back && el('button', { class: 'btn line', type: 'button', onclick: async b => { b.target.disabled = true; const r = await api('back', { shop: shop.id, event: e.id }); if (r.error) { b.target.disabled = false; return toast(say(r.error)); } toast('الزبون رجع بأختامه.'); again(); } }, 'رجّعه'));
 }
 async function log(who = '') {
   const box = el('div', { class: 'log' }), more = el('button', { class: 'btn line', hidden: true }, 'أقدم'), msg = el('p', { class: 'msg', role: 'status' }, 'ثانية…'), pick = el('select', { class: 'in', id: 'lw', onchange: () => log(pick.value) }, el('option', { value: '' }, 'كل الناس')); let last = null, day = '', ul;
@@ -83,7 +83,7 @@ async function log(who = '') {
   const load = async () => {
     more.disabled = true; const r = await api('history', { shop: shop.id, before: last, who }); if (!box.isConnected) return; more.disabled = false; msg.textContent = r.error ? say(r.error) : ''; if (r.error) { more.hidden = false; more.textContent = 'جرّب تاني'; return; }
     more.textContent = 'أقدم'; if (last === null) { pick.append(...r.people.map(n => el('option', { value: n }, n))); pick.value = who; if (!r.events.length) msg.textContent = 'مفيش حركات لسه.'; }
-    for (const e of r.events) { const d = new Date(e.at).toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }); if (d !== day) { day = d; box.append(el('h2', {}, d), ul = el('ul', { class: 'lines' })); } ul.append(line(e)); last = e.id; }
+    for (const e of r.events) { const d = new Date(e.at).toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' }); if (d !== day) { day = d; box.append(el('h2', {}, d), ul = el('ul', { class: 'lines' })); } ul.append(line(e, () => log(who))); last = e.id; }
     more.hidden = r.events.length < 40;
   };
   more.onclick = load; load();

@@ -56,7 +56,7 @@ export async function phones(req, env, rpc, path) {
 
 // ===== sending what changed. Runs apart from the stamp, a moment after it. Answers: seconds until there is more to do, or null =====
 export async function drain(env, rpc) {
-  const jobs = await rpc(env, 'card_wallet_take', { p_n: 6 }); // six cards, five phones each: inside the free plan's limit of calls
+  const jobs = (await rpc(env, 'card_wallet_take', { p_n: 6 })).filter(x => x?.id); // six cards, five phones each: inside the free plan's limit of calls
   const done = await Promise.all(jobs.map(async x => {
     const o = { id: x.id, ver: x.ver, ok: true, dead: [] };
     try {

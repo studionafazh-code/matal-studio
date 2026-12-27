@@ -89,7 +89,11 @@ export function desk({ root, shop, send, say, nav, above = () => [], extra = [] 
   }
   async function person(card, token) {
     const code = card.code, links = el('ul', { class: 'lines' }), qr = el('div', { class: 'made-qr' }), box = personBox(shop(), card, { say, gift, set: (what, c) => send('set', { code, do: what, had: c.stamps }) });
-    page(el('div', { class: 'desk2 even' }, box, el('section', { class: 'box' }, links, qr, el('p', { class: 'sub' }, 'الزبون يمسح الصورة دي بموبايله، والكارت يفتح عنده.'))));
+    const off = el('button', { class: 'txt off', type: 'button', onclick: async () => {
+      if (!await ask({ title: `تمسح ${card.name || 'الزبون ده'}؟`, text: 'كارته وأختامه هيختفوا من المحل، ورابطه هيقف. لو حصل بالغلط، صاحب المحل يرجّعه من سجل الأحداث.', yes: 'امسح الزبون' })) return;
+      off.disabled = true; const r = await send('remove', { code }); off.disabled = false; if (r.error && r.error !== 'no_card') return toast(say(r.error)); if (history.state?.in) history.back(); else go('people'); toast('الزبون اتمسح.');
+    } }, 'امسح الزبون');
+    page(el('div', { class: 'desk2 even' }, el('div', {}, box, off), el('section', { class: 'box' }, links, qr, el('p', { class: 'sub' }, 'الزبون يمسح الصورة دي بموبايله، والكارت يفتح عنده.'))));
     if (!token) { const r = await send('person', { code }); if (!box.isConnected) return; if (r.error) return toast(say(r.error)); token = r.token; box.put(r); }
     const link = `${HOME}/c/${shop().slug}#${token}`;
     links.replaceChildren(el('li', {}, el('div', {}, el('b', {}, 'رابط الزبون'), el('a', { href: link, target: '_blank' }, 'افتح كارت الزبون')), el('span', { class: 'shops', style: 'margin:0' }, copy(link, 'رابط الزبون اتنسخ.'), el('a', { class: 'btn line', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`كارتك في ${shop().name}، كودك ${code}:\n${link}`) }, 'واتساب'))));
