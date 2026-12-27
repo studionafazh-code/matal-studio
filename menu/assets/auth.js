@@ -33,10 +33,14 @@ async function solve(email) {
   }
 }
 
-// a phone may drop the page while its owner reads the mail: the code step is still here when they come back
+// a phone may drop the page while its owner reads the mail: the code step is still here when they come back.
+// One account has one living code: a new one ends the one before it. So the loyalty card's page shares this line, and neither asks for a code while the other's is on its way
 const SENT = KEY + 'code', sent = { get: () => { try { const m = JSON.parse(localStorage[SENT] || 'null'); return m && Date.now() - m.at < 6e5 ? m : null; } catch { return null; } }, set: m => { try { m ? localStorage[SENT] = JSON.stringify(m) : localStorage.removeItem(SENT); } catch {} } };
 export function mountAuth(root, { onDone, cta = 'ابعت الكود', label = 'إيميل المطعم' }) {
-  let email = '', len = 6, timer;
+  let email = '', len = 6, timer, over = false;
+  const done = () => { if (over) return; over = true; clearInterval(timer); removeEventListener('storage', other); sent.set(null); onDone(); };
+  // signed in from another tab: go on from here without a code
+  const other = e => { if (!root.isConnected) return removeEventListener('storage', other); if (e.key === KEY + 'auth' && sessionEmail()) done(); }; addEventListener('storage', other);
   const id = 'e' + Math.random().toString(36).slice(2, 7);
   const say = (m, t) => { m.textContent = t; };
 
@@ -64,25 +68,25 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود', label = '
     root.replaceChildren(el('form', { novalidate: true, onsubmit: async e => {
       e.preventDefault(); email = input.value.trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { input.setAttribute('aria-invalid', 'true'); say(msg, SAY.bad_email); input.focus(); return; }
-      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-invalid'); const m = sent.get(); if (m && m.email === email) { len = m.len; db().catch(() => {}); return codeStep(m.at); }
       if (await send(msg, btn) === true) { db().catch(() => {}); codeStep(); }
     } }, el('label', { for: id }, label), el('div', { class: 'row' }, input, btn),
       el('div', { class: 'hp', 'aria-hidden': 'true' }, el('input', { name: 'website', tabindex: -1, autocomplete: 'off' })), msg));
   }
 
-  function codeStep() {
+  function codeStep(at) {
     const msg = el('p', { class: 'msg', role: 'status' }), btn = el('button', { class: 'btn' }, 'ادخل');
     let busy = false;
     const input = el('input', { class: 'in code', id: id + 'c', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: len + 4, oninput: () => { input.value = digits(input.value).slice(0, len); if (input.value.length === len) check(); } });
     const again = el('button', { class: 'txt', type: 'button', onclick: async () => { if (await send(msg, again) === true) { say(msg, 'بعتنا كود جديد.'); count(); } } });
-    const count = () => { let s = 90; clearInterval(timer); const tick = () => { again.disabled = s > 0; again.textContent = s > 0 ? `ابعت كود تاني بعد ${s}` : 'ابعت كود تاني'; if (s-- <= 0) clearInterval(timer); }; tick(); timer = setInterval(tick, 1000); };
+    const count = at => { let s = at ? Math.max(0, 90 - Math.floor((Date.now() - at) / 1000)) : 90; clearInterval(timer); const tick = () => { again.disabled = s > 0; again.textContent = s > 0 ? `ابعت كود تاني بعد ${s}` : 'ابعت كود تاني'; if (s-- <= 0) clearInterval(timer); }; tick(); timer = setInterval(tick, 1000); };
     async function check() {
       if (busy) return; if (input.value.length < len) { say(msg, `الكود ${len} أرقام.`); return; }
       busy = btn.disabled = true; say(msg, 'بنراجع الكود…');
       try {
         const { error } = await (await db()).auth.verifyOtp({ email, token: input.value, type: 'email' });
-        if (!error) { clearInterval(timer); sent.set(null); return onDone(); }
-        say(msg, error.status === 429 ? 'محاولات كتير. استنى خمس دقايق وجرّب تاني.' : 'الكود غلط أو مدته خلصت. راجعه أو اطلب كود جديد.'); input.select();
+        if (!error) return done();
+        say(msg, error.status === 429 ? 'محاولات كتير. استنى خمس دقايق وجرّب تاني.' : 'الكود ده غلط أو اتبعت بعده كود أحدث. اكتب الكود اللي في آخر رسالة وصلتك.'); input.select();
       } catch { say(msg, 'مفيش اتصال بالإنترنت. راجعه وجرّب تاني.'); }
       busy = btn.disabled = false;
     }
@@ -90,7 +94,7 @@ export function mountAuth(root, { onDone, cta = 'ابعت الكود', label = '
       el('label', { for: id + 'c' }, 'اكتب الكود اللي وصل على ', el('bdi', {}, email)), el('div', { class: 'row' }, input, btn), msg,
       el('div', { class: 'links' }, again, el('button', { class: 'txt', type: 'button', onclick: emailStep }, 'غيّر الإيميل')),
       el('p', {}, 'الرسالة ممكن تاخد دقيقة. مش لاقيها؟ بص في الرسائل غير المرغوبة.')));
-    count(); input.focus();
+    if (at) say(msg, 'بعتنالك كود من شوية، ونفس الكود بيدخلك هنا.'); count(at); input.focus();
   }
-  const m = sent.get(); if (m) { email = m.email; len = m.len; db().catch(() => {}); codeStep(); } else emailStep();
+  const m = sent.get(); if (m) { email = m.email; len = m.len; db().catch(() => {}); codeStep(m.at); } else emailStep();
 }
