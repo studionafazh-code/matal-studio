@@ -10,7 +10,7 @@ http.createServer(async (req, res) => {
     const fn = url.pathname.match(/^\/rest\/v1\/rpc\/(card_\w+)$/)?.[1];
     if (fn) {
       calls[fn] = (calls[fn] || 0) + 1; const uid = (req.headers.authorization || '').match(/^Bearer h\.[^.]+\.([0-9a-f-]{36})$/)?.[1], c = await pool.connect();
-      try { await c.query('begin'); await c.query("select set_config('test.uid',$1,true)", [uid || '']); const k = Object.keys(b), r = await c.query(`select public.${fn}(${k.map((x, i) => `${x}=>$${i + 1}`).join(',')}) r`, k.map(x => b[x])); await c.query('commit'); return send(r.rows[0].r); }
+      try { await c.query('begin'); await c.query("select set_config('test.uid',$1,true)", [uid || '']); const k = Object.keys(b), r = await c.query(`select public.${fn}(${k.map((x, i) => `${x}=>$${i + 1}`).join(',')}) r`, k.map(x => Array.isArray(b[x]) ? JSON.stringify(b[x]) : b[x])); await c.query('commit'); return send(r.rows[0].r); }
       catch (e) { await c.query('rollback'); return send({ message: e.message, code: e.code }, 400); } finally { c.release(); }
     }
     if (url.pathname === '/functions/v1/card-send-code') { if (req.headers['x-gate'] !== GATE) return send({ error: 'forbidden' }, 403); const g = (await pool.query('select public.card_otp_gate($1,$2,$3) r', [GATE, b.email, b.ip])).rows[0].r; if (g.error) return send(g, 429); codes.set(b.email, String(randomInt(1e7, 1e8))); return send({ ok: true, digits: 8 }); }

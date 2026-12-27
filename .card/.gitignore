@@ -2,3 +2,6 @@ node_modules/
 .wrangler/
 dist/
 *.local.*
+dist-wallet/
+server/.dev.vars*
+test/.cert/

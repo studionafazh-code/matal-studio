@@ -32,7 +32,15 @@ export async function start(root) {
     stuck(r.error === 'too_many' ? 'ناس كتير بتفتح كروت دلوقتي. استنى دقيقتين وجرّب تاني.' : r.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : 'الكارت ما فتحش. جرّب تاني.', fresh);
   }
 
-  function show({ shop, card }) {
+  // the official button of the phone's own wallet, only for a wallet that is switched on. The picture is theirs, never redrawn: no picture, no button
+  const PURSE = { apple: ['/apple-wallet-ar.svg', 'أضف إلى Apple Wallet'], google: ['/google-wallet-ar.svg', 'إضافة إلى Google Wallet'] };
+  const purse = on => {
+    const ua = navigator.userAgent, mine = /iPhone|iPod/.test(ua) ? 'apple' : /Android/.test(ua) ? 'google' : '', kinds = (on || []).filter(k => PURSE[k] && (!mine || k === mine)); if (!kinds.length) return '';
+    const box = el('div', { class: 'purse' }, kinds.map(k => {
+      const b = el('button', { type: 'button', 'data-wallet': k, onclick: async () => { b.disabled = true; const r = await call('c/wallet', { kind: k }, auth()); b.disabled = false; if (r.url) location.href = r.url; else toast(r.error === 'net' ? 'مفيش إنترنت. وصّل النت وجرّب تاني.' : r.error === 'too_many' ? 'محاولات كتير. استنى شوية وجرّب تاني.' : 'الكارت ما اتضافش للمحفظة. جرّب تاني.'); } },
+        el('img', { src: BASE + '/assets/wallet' + PURSE[k][0], alt: PURSE[k][1], height: 48, onerror: () => { b.remove(); if (!box.children.length) box.remove(); } })); return b; })); return box;
+  };
+  function show({ shop, card, wallets }) {
     document.title = 'كارت ' + shop.name; root.className = 'mine'; wear(root, shop.color);
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', shop.color);
     view = cardView(shop, card);
@@ -40,7 +48,7 @@ export async function start(root) {
     const count = c => { got.textContent = `معاك ${c.stamps} من ${c.goal}`; box.classList.toggle('full', c.status === 'complete'); }; count(card);
     const name = el('input', { class: 'in', id: 'nm', maxlength: 30, autocomplete: 'given-name', value: card.name });
     const ios = /iPhone|iPad/.test(navigator.userAgent);
-    root.replaceChildren(view.root, box,
+    root.replaceChildren(view.root, box, purse(wallets),
       el('a', { class: 'btn wa', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(`كارتي في ${shop.name}:\n${link()}\nاللينك ده بيفتح نفس الكارت من أي موبايل. ابعته لنفسك بس.`) }, 'احفظ الكارت على واتساب'),
       el('details', { class: 'more' }, el('summary', {}, 'أكتر'),
         el('form', { onsubmit: async e => { e.preventDefault(); const r = await call('c/name', { name: name.value }, auth()); toast(r.card ? 'اسمك اتحفظ.' : 'الاسم ما اتحفظش. جرّب تاني.'); } }, el('label', { for: 'nm' }, 'اسمك (اختياري)'), el('div', { class: 'row' }, name, el('button', { class: 'btn' }, 'احفظ')), el('small', {}, 'الكاشير بيدوّر عليك بيه لو نسيت كودك.')),

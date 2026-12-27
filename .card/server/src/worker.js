@@ -1,4 +1,5 @@
 // The only door to the card's data. The database checks every rule again; this file only carries, hides and notifies.
+import * as wallet from './wallet.js';
 const enc = new TextEncoder();
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -35,18 +36,25 @@ const visitor = (req, env) => sha(`${env.GATE_SECRET}:${req.headers.get('cf-conn
 
 // ===== live updates: one small room for each card, and one for each cashier =====
 export class Room {
-  constructor(state) { this.state = state; state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); }
+  constructor(state, env) { this.state = state; this.env = env; state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); }
   async fetch(req) {
-    if (new URL(req.url).pathname === '/push') { const m = await req.text(); for (const w of this.state.getWebSockets()) try { w.send(m); } catch {} return new Response('ok'); }
+    const to = new URL(req.url).pathname;
+    if (to === '/wallet') { const at = Date.now() + 1500, set = await this.state.storage.getAlarm(); if (!set || set > at) await this.state.storage.setAlarm(at); return new Response('ok'); } // a moment later, so stamps in a row leave as one
+    if (to === '/push') { const m = await req.text(); for (const w of this.state.getWebSockets()) try { w.send(m); } catch {} return new Response('ok'); }
     const all = this.state.getWebSockets(); if (all.length > 9) all[0].close(1000, 'many');
     const [a, b] = Object.values(new WebSocketPair()); this.state.acceptWebSocket(b);
     return new Response(null, { status: 101, webSocket: a, headers: { 'sec-websocket-protocol': 'card' } });
   }
+  // the wallets' own room: it wakes up, sends what is waiting, and sets the time of its next try
+  async alarm() { let next = 60; try { next = await wallet.drain(this.env, rpc); } catch (e) { console.error('wallet', e.code || e.name); } if (next !== null) await this.state.storage.setAlarm(Date.now() + Math.max(1, next) * 1000); }
   webSocketMessage() {}
   webSocketClose(w) { try { w.close(); } catch {} }
 }
 const room = (env, name) => env.ROOM.get(env.ROOM.idFromName(name));
 const tell = (env, ctx, name, msg) => name && ctx.waitUntil(room(env, name).fetch('https://room/push', { method: 'POST', body: JSON.stringify(msg) }).catch(() => {}));
+
+const kick = (env, ctx) => (env.APPLE_CERT || env.GOOGLE_KEY) && ctx.waitUntil(room(env, 'wallets').fetch('https://room/wallet').catch(() => {}));
+const MOVES = /^(c\/name|[so]\/(stamp|press|undo|set|redeem)|o\/(save|pause)|a\/suspend)$/; // the calls that can change what a wallet card shows
 
 async function live(req, env, url) {
   if (req.headers.get('upgrade') !== 'websocket' || !origins(env, url).includes(req.headers.get('origin'))) return json({ error: 'forbidden' }, 403);
@@ -102,7 +110,8 @@ const design = b => ({ name: str(b.name, 80), kind: str(b.kind, 20), color: str(
 // each call: [who is asking, what to do]. b = body, h = sha256 of the secret in the header, x = everything else
 const ROUTES = {
   'c/open': [null, async (b, h, { env, req }) => { if (!SLUG.test(b.slug || '')) return { error: 'no_shop' }; const { seed, token, hash } = await made(env), r = await rpc(env, 'card_open', { p_ip: await visitor(req, env), p_slug: b.slug, p_hash: hash, p_name: str(b.name, 60), p_seed: seed }); return r.error ? r : { token, ...r }; }],
-  'c/state': ['Card', (b, h, { env }) => rpc(env, 'card_state', { p_hash: h })],
+  'c/state': ['Card', async (b, h, { env }) => { const r = await rpc(env, 'card_state', { p_hash: h }), w = wallet.walletOpen(env); return w.length && r.card ? { ...r, wallets: w } : r; }],
+  'c/wallet': ['Card', (b, h, { env, req }) => wallet.add(env, rpc, h, b.kind === 'google' ? 'google' : 'apple', [req.headers.get('origin')])],
   'c/code': ['Card', (b, h, { env }) => rpc(env, 'card_code', { p_hash: h })],
   'c/name': ['Card', (b, h, { env }) => rpc(env, 'card_name', { p_hash: h, p_name: str(b.name, 60) })],
   's/shop': [null, (b, h, { env }) => SLUG.test(b.slug || '') ? rpc(env, 'card_shop', { p_slug: b.slug }) : { error: 'no_shop' }],
@@ -110,7 +119,7 @@ const ROUTES = {
   's/me': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_me', { p_session: h })],
   's/who': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_who', { p_session: h, p_who: str(b.who, 40) })],
   's/out': ['Staff', (b, h, { env }) => rpc(env, 'card_staff_logout', { p_session: h })],
-  's/scan': ['Staff', async (b, h, { env, ctx }) => { const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(b.code, 60).trim()), n = q ? null : latin(b.code); if (!q && n.length !== 6) return { error: 'code_old' }; const r = await rpc(env, 'card_scan', { p_session: h, p_qr_hash: q ? await sha(q[1]) : null, p_num: n }); tell(env, ctx, r._room && 'c:' + r._room, { kind: 'code' }); return r; }],
+  's/scan': ['Staff', async (b, h, { env, ctx }) => { const w = await wallet.qrHash(b.code); if (w) return rpc(env, 'card_till_wallet', { p_session: h, p_qr_hash: w }); const q = /^MATAL1\.([A-Za-z0-9_-]{24})$/.exec(str(b.code, 60).trim()), n = q ? null : latin(b.code); if (!q && n.length !== 6) return { error: 'code_old' }; const r = await rpc(env, 'card_scan', { p_session: h, p_qr_hash: q ? await sha(q[1]) : null, p_num: n }); tell(env, ctx, r._room && 'c:' + r._room, { kind: 'code' }); return r; }],
   's/stamp': ['Staff', async (b, h, x) => { const q = await picture(b.code); return q ? seen(x, await rpc(x.env, 'card_till_stamp', { p_session: h, p_qr_hash: q })) : { error: 'code_old' }; }],
   's/press': ['Staff', async (b, h, x) => seen(x, await rpc(x.env, 'card_till_press', { p_session: h, p_code: str(b.code, 5), p_had: had(b.had) }))],
   's/undo': ['Staff', async (b, h, x) => gone(x, await rpc(x.env, 'card_till_undo', { p_session: h, p_event: event(b.event) }))],
@@ -127,7 +136,7 @@ const ROUTES = {
   'o/set': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_person_set', { p_shop: id(b.shop), p_code: str(b.code, 5), p_do: str(b.do, 5) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: b.do === 'add' ? 'stamp' : 'undo', card: r.card }); return r; }],
   'o/stamp': ['Bearer', async (b, h, x) => { const q = await picture(b.code); return q ? seen(x, await rpc(x.env, 'card_owner_stamp', { p_shop: id(b.shop), p_qr_hash: q }, x.auth)) : { error: 'code_old' }; }],
   'o/press': ['Bearer', async (b, h, x) => seen(x, await rpc(x.env, 'card_owner_press', { p_shop: id(b.shop), p_code: str(b.code, 5), p_had: had(b.had) }, x.auth))],
-  'o/scan': ['Bearer', async (b, h, x) => { const n = latin(b.code); return n.length === 6 ? seen(x, await rpc(x.env, 'card_owner_look', { p_shop: id(b.shop), p_num: n }, x.auth)) : { error: 'code_old' }; }],
+  'o/scan': ['Bearer', async (b, h, x) => { const w = await wallet.qrHash(b.code); if (w) return rpc(x.env, 'card_owner_wallet', { p_shop: id(b.shop), p_qr_hash: w }, x.auth); const n = latin(b.code); return n.length === 6 ? seen(x, await rpc(x.env, 'card_owner_look', { p_shop: id(b.shop), p_num: n }, x.auth)) : { error: 'code_old' }; }],
   'o/redeem': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_owner_redeem', { p_shop: id(b.shop), p_ticket: id(b.ticket) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'reward', card: r.card, reward: r.reward }); return r; }],
   'o/menu-name': ['Bearer', async (b, h, { env, auth }) => ({ name: await rpc(env, 'card_menu_name', {}, auth) || '' })],
   'o/history': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_history', { p_shop: id(b.shop), p_before: b.before ? event(b.before) : null, p_who: str(b.who, 40) }, auth)],
@@ -137,7 +146,7 @@ const ROUTES = {
   'o/pause': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_pause', { p_shop: id(b.shop), p_on: b.on === true }, auth)],
   'o/staff': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_staff_set', { p_shop: id(b.shop), p_staff: id(b.staff), p_do: str(b.do, 5) }, x.auth); tell(x.env, x.ctx, r._out && 's:' + r._out, { kind: 'out' }); return r; }],
   'o/undo': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_owner_undo', { p_shop: id(b.shop), p_event: event(b.event) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; }],
-  'a/info': ['Bearer', async (b, h, { env, auth }) => ({ ...await rpc(env, 'card_admin', {}, auth), copies: (await env.BACKUPS.list({ prefix: 'card:' })).keys.map(k => k.name.slice(5)).reverse() })],
+  'a/info': ['Bearer', async (b, h, { env, auth }) => ({ ...await rpc(env, 'card_admin', {}, auth), wallet: wallet.walletInfo(env), copies: (await env.BACKUPS.list({ prefix: 'card:' })).keys.map(k => k.name.slice(5)).reverse() })],
   'a/suspend': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_suspend', { p_slug: str(b.slug, 40), p_on: b.on === true }, auth)],
   'a/copy-now': ['Bearer', async (b, h, { env, auth }) => { await rpc(env, 'card_admin', {}, auth); return { day: await backup(env) }; }],
   'a/copy': ['Bearer', async (b, h, { env, auth }) => { await rpc(env, 'card_admin', {}, auth); if (!/^\d{4}-\d\d-\d\d$/.test(b.day || '')) throw new Bad('bad_request'); return copyOf(env, b.day); }],
@@ -150,6 +159,7 @@ async function api(req, env, ctx, url) {
   if (path === 'live') return live(req, env, url);
   if (path === 'challenge') { const ts = Date.now(); return json({ ts, sig: await sign(env, 'card:' + ts), bits: BITS }); }
   if (path === 'slugs' && req.method === 'GET') return json(await rpc(env, 'card_slugs')); // for the page of each shop
+  if (path.startsWith('wallet/')) { const r = await wallet.phones(req, env, rpc, path.slice(6)); if (r.made) kick(env, ctx); return r.res || r; } // phones, with their own proof
   const route = Object.hasOwn(ROUTES, path) && ROUTES[path]; if (!route) throw new Bad('not_found', 404);
   if (req.method !== 'POST' || !origins(env, url).includes(req.headers.get('origin'))) throw new Bad('forbidden', 403);
   const big = /^o\/(create|save)$/.test(path) ? 1e5 : 2000, t = Number(req.headers.get('content-length')) > big ? '' : await req.text();
@@ -157,7 +167,7 @@ async function api(req, env, ctx, url) {
   const auth = req.headers.get('authorization') || '', [kind, secret = ''] = auth.split(' '); let h = null;
   if (route[0] === 'Bearer') { if (kind !== 'Bearer' || secret.length < 20) throw new Bad('not_signed_in', 401); }
   else if (route[0]) { if (kind !== route[0] || !TOKEN.test(secret)) throw new Bad(route[0] === 'Staff' ? 'session' : 'no_card', route[0] === 'Staff' ? 401 : 404); h = await sha(secret); }
-  const r = await route[1](b, h, { env, ctx, req, auth }); return r instanceof Response ? r : answer(r);
+  const r = await route[1](b, h, { env, ctx, req, auth }); if (MOVES.test(path) && !r?.error) kick(env, ctx); return r instanceof Response ? r : answer(r);
 }
 
 const log = (env, ctx, place, code) => ctx.waitUntil(rpc(env, 'card_log', { p_place: place, p_code: String(code) }).catch(() => console.error(place, code)));
@@ -176,5 +186,5 @@ export default {
     if (r.status === 101) return r;
     r = new Response(r.body, r); for (const k in cors) r.headers.set(k, cors[k]); return r;
   },
-  async scheduled(_, env, ctx) { for (const [n, f] of [['clean', () => rpc(env, 'card_clean')], ['backup', () => backup(env)]]) try { await f(); } catch (e) { log(env, ctx, 'daily:' + n, e.code || e.name); } },
+  async scheduled(_, env, ctx) { kick(env, ctx); for (const [n, f] of [['clean', () => rpc(env, 'card_clean')], ['backup', () => backup(env)]]) try { await f(); } catch (e) { log(env, ctx, 'daily:' + n, e.code || e.name); } },
 };

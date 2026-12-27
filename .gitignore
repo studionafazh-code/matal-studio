@@ -1,0 +1,15 @@
+# keys and certificates never enter this repo: it is public
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.cer
+*.crt
+*.csr
+*.certSigningRequest
+*.mobileprovision
+*service-account*.json
+*-wallet-key*.json
+.dev.vars
+.env*

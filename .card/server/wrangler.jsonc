@@ -1,8 +1,10 @@
 // Two copies of one server. "trial" also serves the pages, on the trial database. Secrets are set with `wrangler secret put`: GATE_SECRET, BACKUP_KEY.
+// The wallets stay off until these secrets are there too: APPLE_CERT, APPLE_KEY, APPLE_WWDR, GOOGLE_KEY, GOOGLE_ISSUER. WALLETS says which buttons customers see: "apple", "google", both, or nothing.
+// WALLET_URL is written inside every wallet card: never change it after the first real one.
 {
   "name": "matal-card", "main": "src/worker.js", "compatibility_date": "2026-06-01", "workers_dev": true, "preview_urls": false,
   "observability": { "enabled": true },
-  "vars": { "SUPABASE_URL": "https://uozhjhdulsllldgihyzb.supabase.co", "SUPABASE_KEY": "sb_publishable_B6n59E98iGICLJsReZkz_w_rdBn9SL_", "SITES": "https://matal-studio.work.gd" },
+  "vars": { "SUPABASE_URL": "https://uozhjhdulsllldgihyzb.supabase.co", "SUPABASE_KEY": "sb_publishable_B6n59E98iGICLJsReZkz_w_rdBn9SL_", "SITES": "https://matal-studio.work.gd", "WALLETS": "", "WALLET_URL": "https://matal-card.matal-studio0.workers.dev/api/wallet" },
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   "kv_namespaces": [{ "binding": "BACKUPS", "id": "c9171fc274de46869e97d9df90a3d71a" }],
@@ -10,7 +12,7 @@
   "env": {
     "trial": {
       "name": "matal-card-trial", "main": "src/trial.js",
-      "vars": { "SUPABASE_URL": "https://invrtamzdcpkwswqrknt.supabase.co", "SUPABASE_KEY": "sb_publishable_xG8hD3aSP2IqvfLNY7oJSQ_hSP5vWjS", "SITES": "" },
+      "vars": { "SUPABASE_URL": "https://invrtamzdcpkwswqrknt.supabase.co", "SUPABASE_KEY": "sb_publishable_xG8hD3aSP2IqvfLNY7oJSQ_hSP5vWjS", "SITES": "", "WALLETS": "", "WALLET_URL": "https://matal-card-trial.matal-studio0.workers.dev/api/wallet", "CARD_HOME": "https://matal-card-trial.matal-studio0.workers.dev/card" },
       "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
       "kv_namespaces": [{ "binding": "BACKUPS", "id": "1566af75b6e342ac8e6bbef0f63439d0" }],
       "triggers": { "crons": ["23 1 * * *"] }

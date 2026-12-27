@@ -78,11 +78,14 @@ export function desk({ root, shop, send, say, nav, above = () => [], extra = [] 
       const press = () => send('press', { code: c.code, had: c.stamps }), found = !r.did || r.did === 'changed';
       const undo = r.event && btn('إلغاء', 'line', async () => { const u = await send('undo', { event: r.event }); return u.error ? u : { ...u, did: 'undo' }; });
       out.replaceChildren(el('section', { class: 'done' + (just || r.reward ? ' yes' : '') }, el('h2', {}, title), el('p', { class: 'n' }, r.reward ? 'بدأ كارت جديد' : full ? 'الهدية: ' + c.reward : `${c.stamps} من ${c.goal}`), stamps(shop(), c),
+        full && r.wallet && el('p', { class: 'sub' }, 'خلي الزبون يفتح الكارت من المحفظة ويوريك رقم الهدية.'),
         !full && r.wait > 0 && !just && el('p', { class: 'sub' }, `أخد أختام الزيارة دي. الختم الجاي بعد ${waitWords(r.wait)}.`),
         r.reward || r.did === 'undo' ? '' : el('div', { class: 'two' }, full ? [btn('سلّم الهدية', 'big deep', () => gift(c)), undo] : found ? !(r.wait > 0) && btn('اختم', 'big deep', press) : [undo, r.more && btn('+ ختم كمان', 'line', press)])));
       if (just && cam) cam.flash(); if (just) navigator.vibrate?.(60); clearTimeout(clear); if (!full && !found || r.reward) later(just ? 7000 : 9000); out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
     async function scanned(code) {
+      // the fixed picture inside Apple or Google Wallet only finds the customer, like their 4 digits: one press stamps
+      if (/^MATAL2\./.test(code)) { const r = await send('scan', { code }); if (!out.isConnected) return; if (r.error) { bad(r); return r.error !== 'net' && r.error !== 'busy'; } wipe(); return show(r); }
       if (!/^MATAL1\./.test(code)) { tell(/\/card\/c\//.test(code) ? 'ده كود المحل. امسح الكود اللي على كارت الزبون.' : SAY.code_old); return; }
       const r = await send('stamp', { code }); if (!out.isConnected) return; if (r.error) { bad(r); return r.error !== 'net' && r.error !== 'busy'; } wipe(); show(r);
     }

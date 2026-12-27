@@ -212,3 +212,5 @@ details.more{margin-top:12px}details.more[open]{padding-bottom:.6rem}details.mor
 .mk .cd-side:not(.cd-front){display:none}
 .mk .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.mk .pick legend{margin-bottom:.25rem}.mk .pick label>span{min-height:44px;padding:0 .2em;font-size:.9rem;text-align:center}
 [hidden]{display:none!important}
+
+.purse{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem}.purse button{padding:0;border:0;background:none;cursor:pointer;line-height:0;min-height:48px}.purse button:disabled{opacity:.5}.purse img{height:48px;width:auto}
