@@ -1,0 +1,6 @@
+/* أيقونات SVG بدل خط Font Awesome 6.5.1، بنفس المقاس والمكان. الرسومات نفسها يضيفها build.mjs */
+.fa-solid,.fa-regular{display:inline-flex;align-items:center;height:1em;height:1lh;line-height:1;vertical-align:-.125em}
+.fa-solid::before,.fa-regular::before{content:"";flex:none;width:calc(var(--w)*1em/512);height:1em;background:currentColor;-webkit-mask:var(--i) center/100% 100% no-repeat;mask:var(--i) center/100% 100% no-repeat}
+.fa-spin{animation:fa-spin 2s linear infinite}
+@keyframes fa-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.fa-spin{animation:none}}
