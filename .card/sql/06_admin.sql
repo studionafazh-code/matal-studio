@@ -5,6 +5,9 @@ create table if not exists card_private.clients (
  max_shops int check (max_shops between 0 and 50), -- empty: the same number as everybody
  blocked_at timestamptz, held jsonb not null default '{}'); -- held: what each shop was before its owner was stopped
 alter table card_private.clients enable row level security; revoke all on card_private.clients from public, anon, authenticated;
+-- signing in is not enough for the panel: it also asks for the studio's own code, every time the page is opened. A row here is one open page
+create table if not exists card_private.admin_keys (key_hash text primary key, user_id uuid not null references auth.users(id) on delete cascade, expires_at timestamptz not null);
+alter table card_private.admin_keys enable row level security; revoke all on card_private.admin_keys from public, anon, authenticated;
 alter table public.card_shops add column if not exists gone jsonb; -- {at, was}: put aside by the studio
 
 create or replace function card_private.max_shops(p_owner uuid) returns int language sql stable set search_path='' as $$
@@ -16,13 +19,17 @@ declare e text; b boolean := false; begin
  if to_regclass('private.blocks') is not null then execute 'select exists(select 1 from private.blocks where canonical_email=private.canon($1))' into b using e; end if;
  if b or exists(select 1 from card_private.clients where owner_id=auth.uid() and blocked_at is not null) then raise exception 'banned'; end if;
  return auth.uid(); end $$;
+-- the page's key comes in a header set by our server only. No key, or no code set at all: closed
+create or replace function card_private.unlocked() returns boolean language sql stable security definer set search_path='' as $$
+ select card_private.is_admin() and exists(select 1 from card_private.admin_keys where user_id=auth.uid() and expires_at>now() and key_hash=nullif(current_setting('request.headers',true),'')::json->>'x-admin-key') $$;
 create or replace function card_private.admin(p_gate text) returns uuid language plpgsql stable set search_path='' as $$
-declare u uuid; begin perform card_private.gate(p_gate); u := card_private.me(); if not card_private.is_admin() then raise exception 'forbidden'; end if; return u; end $$;
+declare u uuid; begin perform card_private.gate(p_gate); u := card_private.me(); if not card_private.is_admin() then raise exception 'forbidden'; end if;
+ if not card_private.unlocked() then raise exception 'locked'; end if; return u; end $$;
 -- every tool of a shop asks here first. Its owner, or the studio
 create or replace function card_private.mine(p_shop uuid) returns public.card_shops language plpgsql stable set search_path='' as $$
 declare s public.card_shops; u uuid := card_private.me(); begin
- select * into s from public.card_shops where id=p_shop and gone is null and (owner_id=u or card_private.is_admin());
- if s.id is null then raise exception 'not_yours'; end if; return s; end $$;
+ select * into s from public.card_shops where id=p_shop and gone is null and (owner_id=u or card_private.unlocked());
+ if s.id is null then raise exception '%',case when card_private.is_admin() and not card_private.unlocked() then 'locked' else 'not_yours' end; end if; return s; end $$;
 -- what the studio does inside somebody's shop is written under the studio's name, never the owner's
 create or replace function card_private.signed() returns trigger language plpgsql security definer set search_path='' as $$ begin
  if auth.uid() is not null and not exists(select 1 from public.card_shops where id=new.shop_id and owner_id=auth.uid()) then new.who := 'مطل ستوديو'; end if; return new; end $$;
@@ -52,6 +59,22 @@ declare u uuid; s public.card_shops; p public.card_programs; n text := card_priv
  return jsonb_build_object('shop',card_private.shop_full(s,p_gate)); end $$;
 
 -- ===== the panel =====
+-- five tries in a quarter of an hour, twenty in a day. The code itself is kept only as a bcrypt hash
+create or replace function public.card_admin_unlock(p_gate text, p_code text, p_key text) returns jsonb language plpgsql security definer set search_path='' as $$
+declare u uuid; h text; begin
+ perform card_private.gate(p_gate); u := card_private.me(); if not card_private.is_admin() then raise exception 'forbidden'; end if;
+ if coalesce(p_key,'') !~ '^[0-9a-f]{64}$' then raise exception 'bad_request'; end if;
+ if not card_private.hit('admin:'||u,5,'15 minutes') or not card_private.hit('admin-day:'||u,20,'1 day') then return jsonb_build_object('error','too_many'); end if;
+ select value into h from card_private.config where key='admin_code';
+ if h is null or coalesce(p_code,'')='' or extensions.crypt(p_code,h)<>h then insert into public.card_errors(place,code) values('admin','wrong code'); return jsonb_build_object('error','bad_admin'); end if;
+ delete from public.card_limits where key in ('admin:'||u,'admin-day:'||u); delete from card_private.admin_keys where expires_at<now();
+ insert into card_private.admin_keys values(p_key,u,now()+interval '12 hours'); return '{"ok":true}'; end $$;
+create or replace function public.card_admin_check(p_gate text) returns void language plpgsql security definer set search_path='' as $$ begin perform card_private.admin(p_gate); end $$;
+-- a new code closes every other open page
+create or replace function public.card_admin_code(p_gate text, p_code text) returns jsonb language plpgsql security definer set search_path='' as $$ begin
+ perform card_private.admin(p_gate); if coalesce(p_code,'') !~ '^[0-9]{6,12}$' then raise exception 'bad_request'; end if;
+ insert into card_private.config values('admin_code',extensions.crypt(p_code,extensions.gen_salt('bf',10))) on conflict (key) do update set value=excluded.value;
+ delete from card_private.admin_keys where key_hash<>current_setting('request.headers',true)::json->>'x-admin-key'; return '{"ok":true}'; end $$;
 create or replace function public.card_admin_panel(p_gate text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare u uuid := card_private.admin(p_gate); r jsonb; bad text[] := '{}'; begin
  if to_regclass('private.blocks') is not null then execute 'select coalesce(array_agg(canonical_email),''{}'') from private.blocks' into bad; end if;
@@ -126,7 +149,7 @@ create or replace function public.card_backup(p_gate text) returns jsonb languag
   'clients',(select coalesce(jsonb_agg(t),'[]') from card_private.clients t)); end $$;
 
 do $$ declare f record; begin
- for f in select p.oid::regprocedure n, s.nspname from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='card_private' or (s.nspname='public' and p.proname in ('card_owner','card_create','card_backup','card_admin_panel','card_admin_shop','card_admin_people','card_admin_log','card_admin_do','card_admin_client')) loop
+ for f in select p.oid::regprocedure n, s.nspname from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='card_private' or (s.nspname='public' and p.proname in ('card_owner','card_create','card_backup','card_admin_unlock','card_admin_check','card_admin_code','card_admin_panel','card_admin_shop','card_admin_people','card_admin_log','card_admin_do','card_admin_client')) loop
   execute format('revoke all on function %s from public, anon, authenticated', f.n);
   if f.nspname='public' then execute format('grant execute on function %s to anon, authenticated', f.n); end if;
  end loop; end $$;

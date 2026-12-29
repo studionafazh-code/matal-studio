@@ -9,18 +9,19 @@ const shops = n => n === 1 ? 'محل واحد' : n === 2 ? 'محلين' : n > 2 
 const plain = s => String(s).toLowerCase().replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
 const chip = (t, bad) => el('span', { class: 'chip' + (bad ? ' bad' : '') }, t);
 
-export function studio({ mine, say, line, when, top, home, api, open }) {
+export function studio({ mine, say, line, when, top, home, api, open, key }) {
   const TABS = [['shops', 'المحلات', shopsPage], ['clients', 'العملاء', clientsPage], ['people', 'الزباين', peoplePage], ['log', 'الحركات', logPage], ['system', 'النظام', systemPage]];
   const tabs = el('nav', { class: 'tabs', 'aria-label': 'أقسام الإدارة', hidden: true }, TABS.map(([id, t]) => el('button', { type: 'button', 'data-at': id, onclick: () => { if (at() === id) route(); else location.hash = id; } }, t))); $('#nav').before(tabs);
   const at = () => location.hash.slice(1).split('/')[0]; let turn = 0;
-  addEventListener('hashchange', () => route());
+  addEventListener('hashchange', () => key() && route());
+  const shut = () => { turn++; tabs.hidden = true; }; // the code page
 
   // #shops, #clients, #people, #log, #system, or #s/<shop>/<customer>
   async function route() {
     const mark = ++turn, [name, id, code] = location.hash.slice(1).split('/'), tab = TABS.find(t => t[0] === name) || TABS[0], inside = name === 's' && id;
     const show = (...kids) => { mine.quiet(...kids); top(home()); }; tabs.hidden = !!inside; show(el('p', { class: 'wait', role: 'status' }, 'ثانية…'));
     if (!inside) { tabs.hidden = false; tabs.querySelectorAll('button').forEach(b => b.dataset.at === tab[0] ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); }
-    const r = inside ? await api('shop', { shop: id }) : /^(shops|clients|system)$/.test(tab[0]) ? await api('info') : {}; if (mark !== turn || r.error === 'not_signed_in') { if (r.error) tabs.hidden = true; return; }
+    const r = inside ? await api('shop', { shop: id }) : /^(shops|clients|system)$/.test(tab[0]) ? await api('info') : {}; if (mark !== turn || /^(not_signed_in|locked)$/.test(r.error)) { if (mark === turn && r.error) tabs.hidden = true; return; }
     if (r.error) return show(el('section', { class: 'wait' }, el('p', {}, say(r.error)), el('button', { class: 'btn', onclick: () => route() }, 'جرّب تاني'), inside && el('a', { class: 'btn line', href: '#shops' }, 'الإدارة')));
     if (inside) return open(r, /^\d{4,5}$/.test(code || '') && code);
     show(...[tab[2](r)].flat().filter(Boolean));
@@ -75,11 +76,16 @@ export function studio({ mine, say, line, when, top, home, api, open }) {
     setTimeout(load); return [head('الحركات', 'مين عمل إيه وإمتى في كل المحلات'), ul, msg, more];
   }
   function systemPage(r) {
-    const get = async day => { const x = await fetch(API + '/api/a/copy', { method: 'POST', headers: { 'content-type': 'application/json', authorization: await bearer() }, body: JSON.stringify({ day }) }).catch(() => null); if (!x?.ok) return toast('النسخة ما نزلتش. جرّب تاني.'); el('a', { href: URL.createObjectURL(await x.blob()), download: `card-${day}.json` }).click(); };
+    const get = async day => { const x = await fetch(API + '/api/a/copy', { method: 'POST', headers: { 'content-type': 'application/json', authorization: await bearer() }, body: JSON.stringify({ day, admin: key() }) }).catch(() => null); if (!x?.ok) return toast('النسخة ما نزلتش. جرّب تاني.'); el('a', { href: URL.createObjectURL(await x.blob()), download: `card-${day}.json` }).click(); };
     return el('section', { class: 'box one-page wide' }, el('h1', {}, 'النظام'),
       el('div', {}, el('h2', {}, 'أخطاء آخر 30 يوم'), r.errors.length ? el('ul', { class: 'lines' }, r.errors.map(x => el('li', {}, el('bdi', { dir: 'ltr' }, `${x.place}: ${x.code}`), el('small', {}, `${x.n} مرة، آخرها ${when(x.at)}`)))) : el('p', {}, 'مفيش أخطاء.')),
       r.wallet?.apple_ends && Date.parse(r.wallet.apple_ends) - Date.now() < 30 * 864e5 && el('div', {}, el('h2', {}, 'شهادة Apple Wallet'), el('p', { class: 'state' }, `بتنتهي يوم ${r.wallet.apple_ends}. جدّدها قبلها، وإلا الكروت مش هتتحدّث. الخطوات في ملف wallet.md.`)),
-      el('div', {}, el('h2', {}, 'النسخ الاحتياطية'), el('p', {}, 'نسخة كل يوم، بتفضل 14 يوم.'), el('ul', { class: 'lines' }, r.copies.map(day => el('li', {}, el('bdi', {}, day), btn('نزّلها', () => get(day))))), el('div', { class: 'go' }, btn('اعمل نسخة دلوقتي', async () => { const x = await api('copy-now'); toast(x.day ? 'النسخة اتعملت.' : say(x.error)); route(); }, 'btn'))));
+      el('div', {}, el('h2', {}, 'النسخ الاحتياطية'), el('p', {}, 'نسخة كل يوم، بتفضل 14 يوم.'), el('ul', { class: 'lines' }, r.copies.map(day => el('li', {}, el('bdi', {}, day), btn('نزّلها', () => get(day))))), el('div', { class: 'go' }, btn('اعمل نسخة دلوقتي', async () => { const x = await api('copy-now'); toast(x.day ? 'النسخة اتعملت.' : say(x.error)); route(); }, 'btn'))),
+      el('div', {}, el('h2', {}, 'كود الإدارة'), el('p', {}, 'بيتطلب كل مرة تفتح الصفحة دي.'), el('div', { class: 'go' }, btn('غيّر الكود', change))));
   }
-  return { route };
+  async function change() {
+    const n = el('input', { class: 'in', id: 'nc', inputmode: 'numeric', autocomplete: 'off', maxlength: 12 }); if (!await ask({ title: 'كود إدارة جديد', body: field('الكود الجديد', n, 'أرقام بس، من 6 لـ 12 رقم. القديم هيقف.'), yes: 'احفظ' })) return;
+    const v = digits(n.value); if (v.length < 6) return toast('الكود لازم 6 أرقام على الأقل.'); const r = await api('code', { code: v }); toast(r.error ? say(r.error) : 'الكود اتغير.');
+  }
+  return { route, shut };
 }

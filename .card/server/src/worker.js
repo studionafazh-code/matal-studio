@@ -13,14 +13,14 @@ const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 class Bad extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
 
 // what the database may say out loud. Anything else is logged and answered with "busy"
-const KNOWN = { session: 401, not_signed_in: 401, banned: 403, forbidden: 403, not_yours: 403, no_shop: 404, bad_request: 400, ticket_old: 409, complete: 409, cooldown: 409, too_much: 409, not_complete: 409, undo_late: 409, undo_gift: 409,
+const KNOWN = { session: 401, not_signed_in: 401, banned: 403, forbidden: 403, locked: 403, not_yours: 403, no_shop: 404, bad_request: 400, ticket_old: 409, complete: 409, cooldown: 409, too_much: 409, not_complete: 409, undo_late: 409, undo_gift: 409,
   shops_full: 409, no_client: 404, owner_blocked: 409, admin_ban: 409, bad_name: 400, bad_reward: 400, bad_who: 400, bad_staff: 400, need_who: 409, need_live: 409, slug_taken: 409, suspended: 403, paused: 409 };
-const SOFT = { no_shop: 404, no_card: 404, too_many: 429, bad_pin: 401, stopped: 403, code_old: 409, other_shop: 409 };
+const SOFT = { no_shop: 404, no_card: 404, too_many: 429, bad_pin: 401, bad_admin: 401, stopped: 403, code_old: 409, other_shop: 409 };
 
 async function rpc(env, fn, args = {}, auth) {
   let r, t;
   try {
-    r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', signal: AbortSignal.timeout(9000), headers: { 'content-type': 'application/json', apikey: env.SUPABASE_KEY, ...auth && { authorization: auth } }, body: JSON.stringify({ p_gate: env.GATE_SECRET, ...args }) });
+    r = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${fn}`, { method: 'POST', signal: AbortSignal.timeout(9000), headers: { 'content-type': 'application/json', apikey: env.SUPABASE_KEY, ...typeof auth === 'object' ? auth : auth && { authorization: auth } }, body: JSON.stringify({ p_gate: env.GATE_SECRET, ...args }) });
     t = await r.text();
   } catch { throw new Bad('db_down', 503); }
   let j = null; try { j = t ? JSON.parse(t) : null; } catch {}
@@ -151,13 +151,15 @@ const ROUTES = {
   'o/staff': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_staff_set', { p_shop: id(b.shop), p_staff: id(b.staff), p_do: str(b.do, 5) }, x.auth); tell(x.env, x.ctx, r._out && 's:' + r._out, { kind: 'out' }); return r; }],
   'o/undo': ['Bearer', async (b, h, x) => { const r = await rpc(x.env, 'card_owner_undo', { p_shop: id(b.shop), p_event: event(b.event) }, x.auth); tell(x.env, x.ctx, r._room && 'c:' + r._room, { kind: 'undo', card: r.card }); return r; }],
   'a/info': ['Bearer', async (b, h, { env, auth }) => ({ ...await rpc(env, 'card_admin_panel', {}, auth), wallet: wallet.walletInfo(env), copies: (await env.BACKUPS.list({ prefix: 'card:' })).keys.map(k => k.name.slice(5)).reverse() })],
+  'a/open': ['Bearer', async (b, h, { env, auth }) => { const key = fresh(), r = await rpc(env, 'card_admin_unlock', { p_code: latin(b.code), p_key: await sha(key) }, auth); return r.error ? r : { key }; }],
+  'a/code': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_code', { p_code: latin(b.code) }, auth)],
   'a/shop': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_shop', { p_shop: id(b.shop) }, auth)],
   'a/people': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_people', { p_q: query(b.q) }, auth)],
   'a/log': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_log', { p_before: b.before ? event(b.before) : null }, auth)],
   'a/do': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_do', { p_shop: id(b.shop), p_do: str(b.do, 6), p_why: str(b.why, 300) }, auth)],
   'a/client': ['Bearer', (b, h, { env, auth }) => rpc(env, 'card_admin_client', { p_owner: id(b.owner), p_do: str(b.do, 6), p_max: Number.isInteger(b.max) ? b.max : null }, auth)],
-  'a/copy-now': ['Bearer', async (b, h, { env, auth }) => { await rpc(env, 'card_admin', {}, auth); return { day: await backup(env) }; }],
-  'a/copy': ['Bearer', async (b, h, { env, auth }) => { await rpc(env, 'card_admin', {}, auth); if (!/^\d{4}-\d\d-\d\d$/.test(b.day || '')) throw new Bad('bad_request'); return copyOf(env, b.day); }],
+  'a/copy-now': ['Bearer', async (b, h, { env, auth }) => { await rpc(env, 'card_admin_check', {}, auth); return { day: await backup(env) }; }],
+  'a/copy': ['Bearer', async (b, h, { env, auth }) => { await rpc(env, 'card_admin_check', {}, auth); if (!/^\d{4}-\d\d-\d\d$/.test(b.day || '')) throw new Bad('bad_request'); return copyOf(env, b.day); }],
   'send-code': [null, (b, h, { env, req }) => sendCode(b, req, env)],
   oops: [null, async (b, h, { env }) => { const c = s => str(s, 80).replace(/[^\w .:/-]/g, ''); await rpc(env, 'card_log', { p_place: 'page:' + c(b.place), p_code: c(b.code) }); return { ok: true }; }],
 };
@@ -175,7 +177,9 @@ async function api(req, env, ctx, url) {
   const auth = req.headers.get('authorization') || '', [kind, secret = ''] = auth.split(' '); let h = null;
   if (route[0] === 'Bearer') { if (kind !== 'Bearer' || secret.length < 20) throw new Bad('not_signed_in', 401); }
   else if (route[0]) { if (kind !== route[0] || !TOKEN.test(secret)) throw new Bad(route[0] === 'Staff' ? 'session' : 'no_card', route[0] === 'Staff' ? 401 : 404); h = await sha(secret); }
-  const r = await route[1](b, h, { env, ctx, req, auth }); if (MOVES.test(path) && !r?.error) kick(env, ctx); return r instanceof Response ? r : answer(r);
+  // the open panel's own key goes on to the database as a header, never as it is
+  const who = route[0] === 'Bearer' ? { authorization: auth, ...TOKEN.test(b.admin || '') && { 'x-admin-key': await sha(b.admin) } } : auth;
+  const r = await route[1](b, h, { env, ctx, req, auth: who }); if (MOVES.test(path) && !r?.error) kick(env, ctx); return r instanceof Response ? r : answer(r);
 }
 
 const log = (env, ctx, place, code) => ctx.waitUntil(rpc(env, 'card_log', { p_place: place, p_code: String(code) }).catch(() => console.error(place, code)));

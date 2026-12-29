@@ -9,21 +9,30 @@ import { studio } from './admin.js';
 
 watchErrors('owner');
 const root = $('#own'), ADMIN = /^\/card\/admin/.test(location.pathname); // the studio's page: its own panel, and any shop opened from it with these same tools
-const SAY = { ...DESK, bad_name: 'اسم المحل من حرفين لـ 40 حرف.', bad_reward: 'اكتب الهدية، من حرفين لـ 50 حرف.', suspended: 'الكارت ده موقوف من مطل ستوديو. كلّمنا.', banned: 'الحساب ده موقوف. كلّم مطل ستوديو.', forbidden: 'الصفحة دي للإدارة بس.', owner_blocked: 'صاحب المحل موقوف. شغّل حسابه الأول.', admin_ban: 'مينفعش توقّف أدمن.', not_yours: 'المحل ده مش موجود.', bad_request: 'فيه خانة محتاجة مراجعة.' };
+const SAY = { ...DESK, bad_name: 'اسم المحل من حرفين لـ 40 حرف.', bad_reward: 'اكتب الهدية، من حرفين لـ 50 حرف.', suspended: 'الكارت ده موقوف من مطل ستوديو. كلّمنا.', banned: 'الحساب ده موقوف. كلّم مطل ستوديو.', forbidden: 'الصفحة دي للإدارة بس.', bad_admin: 'الكود غلط.', owner_blocked: 'صاحب المحل موقوف. شغّل حسابه الأول.', admin_ban: 'مينفعش توقّف أدمن.', not_yours: 'المحل ده مش موجود.', bad_request: 'فيه خانة محتاجة مراجعة.' };
 const say = e => SAY[e] || SAY.busy;
-let me, shop;
-async function api(path, body) { const r = await call('o/' + path, body, await bearer().catch(() => '')); if (r.error === 'not_signed_in') { signIn(); return { error: 'not_signed_in' }; } return r; }
+let me, shop, key; // key: the open panel's. It lives in this page only, so every visit to /card/admin asks for the code again
+async function api(path, body) { const r = await call('o/' + path, key ? { ...body, admin: key } : body, await bearer().catch(() => '')); if (r.error === 'not_signed_in') { signIn(); return { error: 'not_signed_in' }; } if (r.error === 'locked' && ADMIN) codePage(); return r; }
 const top = kid => $('#nav').replaceChildren(kid), homeLink = () => el('a', { class: 'btn line', href: '/card' }, 'الرئيسية');
 
 function signIn() { const box = el('div', { class: 'auth' }); mine.quiet(el('section', { class: 'enter box' }, el('h1', {}, ADMIN ? 'ادخل للإدارة' : 'ادخل لمحلك'), box)); top(homeLink()); mountAuth(box, load, 'اكتب إيميلك ونبعتلك كود'); }
 async function load() {
   root.replaceChildren(el('p', { class: 'wait', role: 'status' }, 'ثانية…')); const r = await api('me');
   if (r.error === 'not_signed_in') return; if (r.error) return root.replaceChildren(el('section', { class: 'wait' }, el('p', {}, say(r.error)), el('button', { class: 'btn', onclick: load }, 'جرّب تاني')));
-  me = r; if (ADMIN) return me.admin ? board.route() : mine.quiet(el('section', { class: 'wait' }, el('p', {}, 'الصفحة دي للإدارة بس.'), el('a', { class: 'btn', href: '/card/app' }, 'افتح محلك')));
+  me = r; if (ADMIN) return me.admin ? codePage() : mine.quiet(el('section', { class: 'wait' }, el('p', {}, 'الصفحة دي للإدارة بس.'), el('a', { class: 'btn', href: '/card/app' }, 'افتح محلك')));
   const last = store.get('shop'); shop = r.shops.find(s => s.id === last) || r.shops[0]; const at = location.hash.slice(1); if (at) history.replaceState(history.state, '', location.pathname);
   if (!shop) return make(); store.set('shop', shop.id); if (at === 'ready') return ready(); if (at === 'new' && me.can_create) return make(true);
   mine.go(at === 'cashier' || at === 'settings' ? at : 'people');
   if (at === 'add') mine.add(); else if (/^c\d/.test(at)) { const x = await api('person', { shop: shop.id, code: at.slice(1) }); x.error ? toast(say(x.error)) : mine.person(x.card, x.token); }
+}
+
+// ===== the studio's code: before anything of the panel is shown =====
+function codePage() {
+  key = null; board.shut(); const input = el('input', { class: 'in', id: 'ac', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: 12 }), msg = el('p', { class: 'msg', role: 'status' }), btn = el('button', { class: 'btn big' }, 'افتح');
+  mine.quiet(el('form', { class: 'enter box', novalidate: true, onsubmit: async e => {
+    e.preventDefault(); if (!input.value.trim()) return input.focus(); btn.disabled = true; msg.textContent = ''; const r = await call('a/open', { code: input.value }, await bearer().catch(() => '')); btn.disabled = false;
+    if (r.error === 'not_signed_in') return signIn(); if (r.error) { msg.textContent = say(r.error); input.value = ''; return input.focus(); } key = r.key; board.route();
+  } }, el('h1', {}, 'كود الإدارة'), field('اكتب الكود عشان الصفحة تفتح', input), btn, msg)); top(homeLink()); input.focus();
 }
 
 // ===== a card in two steps =====
@@ -103,7 +112,7 @@ function edit() {
 const paper = () => page(el('section', { class: 'box one-page' }, el('h1', {}, 'اطبع الكود'), el('p', {}, 'الكود ده بيفتح كارت جديد بس. محدش يقدر يختم بيه لنفسه.'), el('div', { class: 'go' }, printer('counter', 'كارت A5 للكاونتر', 'btn'), printer('poster', 'بوستر A4 للحيطة')), el('ul', { class: 'lines' }, link('رابط فتح كارت جديد', url('c'), 'لينك الكارت اتنسخ.'))));
 
 const board = ADMIN && studio({
-  mine, say, line, when, top, home: homeLink, api: async (path, body) => { const r = await call('a/' + path, body, await bearer().catch(() => '')); if (r.error === 'not_signed_in') signIn(); return r; },
+  mine, say, line, when, top, home: homeLink, api: async (path, body) => { const r = await call('a/' + path, { ...body, admin: key }, await bearer().catch(() => '')); if (r.error === 'not_signed_in') signIn(); if (r.error === 'locked') codePage(); return r; }, key: () => key,
   open: async (r, code) => { shop = { ...r.shop, email: r.email }; me.shops = [shop]; me.can_create = false; mine.go('people'); if (code) { const x = await api('person', { shop: shop.id, code }); x.error ? toast(say(x.error)) : mine.person(x.card, x.token); } },
 });
 hasSession() ? load() : signIn();

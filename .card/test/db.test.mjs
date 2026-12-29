@@ -3,7 +3,8 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 const pool = new pg.Pool({ host: '127.0.0.1', user: 'postgres', password: 'x', database: process.env.DB || 'card_test', max: 30 });
 const G = 'test-gate', sha = s => createHash('sha256').update(s).digest('hex'), rnd = () => sha(randomBytes(16));
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
-const call = async (fn, args = [], uid) => { const c = await pool.connect(); try { await c.query('begin'); if (uid) await c.query("select set_config('test.uid',$1,true)", [uid]); const r = await c.query(`select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')}) r`, args); await c.query('commit'); return r.rows[0].r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+const keys = {}; // the open admin page of each person
+const call = async (fn, args = [], uid) => { const c = await pool.connect(); try { await c.query('begin'); if (uid) await c.query("select set_config('test.uid',$1,true), set_config('request.headers',$2,true)", [uid, JSON.stringify({ 'x-admin-key': keys[uid] })]); const r = await c.query(`select public.${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')}) r`, args); await c.query('commit'); return r.rows[0].r; } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
 let n = 0;
 async function shop(over = {}) {
   const uid = (await q('insert into auth.users(email) values($1) returning id', [`o${++n}@x.com`]))[0].id, slug = 'shop-' + n;
@@ -236,7 +237,14 @@ test('مسح زبون: يختفي من كل مكان، وصاحب المحل ب�
 });
 test('الإدارة: تشوف وتوقّف وترجّع أي محل وأي عميل، وغير الأدمن مرفوض', async () => {
   const a = await shop(), b = await shop(), h = await card(a, 'منى'), boss = (await q("insert into auth.users(email) values('chief@x.com') returning id"))[0].id; await q("insert into card_private.admins values('chief@x.com')"); await scan(a, h); await press(a.ses, await now(h));
-  const C = [['card_admin_panel', [G]], ['card_admin_shop', [G, a.id]], ['card_admin_people', [G, '']], ['card_admin_log', [G, null]], ['card_admin_do', [G, a.id, 'stop', '']], ['card_admin_client', [G, a.uid, 'stop', null]]];
+  // the code first: signed in is not enough, a wrong code opens nothing, and guessing stops after five
+  await err(call('card_admin_panel', [G], boss), 'locked'); await err(call('card_person', [G, a.id, '1234'], boss), 'locked'); await err(call('card_admin_unlock', [G, '246810', rnd()], b.uid), 'forbidden');
+  const un = async c => { const k = rnd(), r = await call('card_admin_unlock', [G, c, k], boss); return r.error || (keys[boss] = k) && 'ok'; };
+  for (const c of ['111111', '', null, '246811', '2468100']) assert.equal(await un(c), 'bad_admin'); assert.equal(await un('246810'), 'too_many'); await err(call('card_admin_panel', [G], boss), 'locked'); await q("update public.card_limits set at=at-interval '16 minutes' where key like 'admin:%'"); assert.equal(await un('246810'), 'ok');
+  keys[b.uid] = keys[boss]; await err(call('card_admin_panel', [G], b.uid), 'forbidden'); const mine = keys[boss]; await un('246810'); await err(call('card_admin_code', [G, '12345'], boss), 'bad_request'); await call('card_admin_code', [G, '975310'], boss); const last = keys[boss]; keys[boss] = mine; await err(call('card_admin_check', [G], boss), 'locked'); assert.equal(await un('246810'), 'bad_admin'); assert.equal(await un('975310'), 'ok');
+  await q("update card_private.admin_keys set expires_at=now() where key_hash=$1", [keys[boss]]); await err(call('card_admin_check', [G], boss), 'locked'); keys[boss] = last; await call('card_admin_check', [G], boss);
+  const had = (await q("select value from card_private.config where key='admin_code'"))[0].value; assert.ok(had.startsWith('$2')); await q("delete from card_private.config where key='admin_code'"); assert.equal(await un('975310'), 'bad_admin'); await q("insert into card_private.config values('admin_code',$1)", [had]);
+  const C = [['card_admin_check', [G]], ['card_admin_code', [G, '123456']], ['card_admin_panel', [G]], ['card_admin_shop', [G, a.id]], ['card_admin_people', [G, '']], ['card_admin_log', [G, null]], ['card_admin_do', [G, a.id, 'stop', '']], ['card_admin_client', [G, a.uid, 'stop', null]]];
   for (const [f, x] of C) { await err(call(f, x, b.uid), 'forbidden'); await err(call(f, x), 'not_signed_in'); await err(call(f, ['wrong', ...x.slice(1)], boss), 'forbidden'); }
   assert.equal((await q("select has_table_privilege('anon','card_private.clients','select') or has_table_privilege('authenticated','card_private.clients','select') x"))[0].x, false);
   const panel = () => call('card_admin_panel', [G], boss), row = async (s = a) => (await panel()).shops.find(x => x.id === s.id), cl = async (s = a) => (await panel()).clients.find(x => x.id === s.uid);
