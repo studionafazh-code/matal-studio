@@ -1,24 +1,26 @@
 // The owner: the card is made in make.js, then three things here: the customers, the cashier's link, the settings.
-import { HOME, API } from './config.js';
+import { HOME } from './config.js';
 import { el, $, call, ask, toast, cardView, qrSvg, stampsWord, store, watchErrors } from './kit.js';
 import { desk, copy, field, SAY as DESK } from './desk.js';
 import { maker, fields, preview, KINDS } from './make.js';
 import { mountAuth, bearer, hasSession, db } from './auth.js';
 import { save as print } from './print.js';
+import { studio } from './admin.js';
 
 watchErrors('owner');
-const root = $('#own');
-const SAY = { ...DESK, bad_name: 'اسم المحل من حرفين لـ 40 حرف.', bad_reward: 'اكتب الهدية، من حرفين لـ 50 حرف.', suspended: 'الكارت ده موقوف من مطل ستوديو. كلّمنا.', banned: 'الحساب ده موقوف. كلّم مطل ستوديو.', bad_request: 'فيه خانة محتاجة مراجعة.' };
+const root = $('#own'), ADMIN = /^\/card\/admin/.test(location.pathname); // the studio's page: its own panel, and any shop opened from it with these same tools
+const SAY = { ...DESK, bad_name: 'اسم المحل من حرفين لـ 40 حرف.', bad_reward: 'اكتب الهدية، من حرفين لـ 50 حرف.', suspended: 'الكارت ده موقوف من مطل ستوديو. كلّمنا.', banned: 'الحساب ده موقوف. كلّم مطل ستوديو.', forbidden: 'الصفحة دي للإدارة بس.', owner_blocked: 'صاحب المحل موقوف. شغّل حسابه الأول.', admin_ban: 'مينفعش توقّف أدمن.', not_yours: 'المحل ده مش موجود.', bad_request: 'فيه خانة محتاجة مراجعة.' };
 const say = e => SAY[e] || SAY.busy;
 let me, shop;
 async function api(path, body) { const r = await call('o/' + path, body, await bearer().catch(() => '')); if (r.error === 'not_signed_in') { signIn(); return { error: 'not_signed_in' }; } return r; }
 const top = kid => $('#nav').replaceChildren(kid), homeLink = () => el('a', { class: 'btn line', href: '/card' }, 'الرئيسية');
 
-function signIn() { const box = el('div', { class: 'auth' }); mine.quiet(el('section', { class: 'enter box' }, el('h1', {}, 'ادخل لمحلك'), box)); top(homeLink()); mountAuth(box, load, 'اكتب إيميلك ونبعتلك كود'); }
+function signIn() { const box = el('div', { class: 'auth' }); mine.quiet(el('section', { class: 'enter box' }, el('h1', {}, ADMIN ? 'ادخل للإدارة' : 'ادخل لمحلك'), box)); top(homeLink()); mountAuth(box, load, 'اكتب إيميلك ونبعتلك كود'); }
 async function load() {
   root.replaceChildren(el('p', { class: 'wait', role: 'status' }, 'ثانية…')); const r = await api('me');
   if (r.error === 'not_signed_in') return; if (r.error) return root.replaceChildren(el('section', { class: 'wait' }, el('p', {}, say(r.error)), el('button', { class: 'btn', onclick: load }, 'جرّب تاني')));
-  me = r; const last = store.get('shop'); shop = r.shops.find(s => s.id === last) || r.shops[0]; const at = location.hash.slice(1); if (at) history.replaceState(history.state, '', location.pathname);
+  me = r; if (ADMIN) return me.admin ? board.route() : mine.quiet(el('section', { class: 'wait' }, el('p', {}, 'الصفحة دي للإدارة بس.'), el('a', { class: 'btn', href: '/card/app' }, 'افتح محلك')));
+  const last = store.get('shop'); shop = r.shops.find(s => s.id === last) || r.shops[0]; const at = location.hash.slice(1); if (at) history.replaceState(history.state, '', location.pathname);
   if (!shop) return make(); store.set('shop', shop.id); if (at === 'ready') return ready(); if (at === 'new' && me.can_create) return make(true);
   mine.go(at === 'cashier' || at === 'settings' ? at : 'people');
   if (at === 'add') mine.add(); else if (/^c\d/.test(at)) { const x = await api('person', { shop: shop.id, code: at.slice(1) }); x.error ? toast(say(x.error)) : mine.person(x.card, x.token); }
@@ -26,7 +28,7 @@ async function load() {
 
 // ===== a card in two steps =====
 async function make(more) {
-  const box = maker(s => { me.shops.push(shop = s); me.can_create = me.shops.length < 3; ready(); }); if (more) box.dataset.more = 1;
+  const box = maker(s => { me.shops.push(shop = s); me.can_create = me.shops.length < me.max; ready(); }); if (more) box.dataset.more = 1;
   mine.quiet(el('div', { class: 'made' }, el('h1', {}, 'اعمل كارت لمحلك'), box)); top(more ? el('button', { class: 'btn line', type: 'button', onclick: () => mine.go('settings') }, 'رجوع') : homeLink());
   if (!more) { const n = (await api('menu-name', {})).name; if (box.isConnected) box.fill(n); }
 }
@@ -49,7 +51,7 @@ async function pause() {
   const r = await api('pause', { shop: shop.id, on }); if (r.error) return toast(say(r.error)); swap(r.shop); mine.go('settings');
 }
 const settings = () => mine.draw(el('div', { class: 'one-page' }, el('h1', {}, shop.name), el('div', { class: 'acts sheet' }, act('اطبع كود الكاونتر', paper, 'الزبون يمسحه ويفتح كارت'), act('تعديل الكارت', edit, 'الاسم واللون والأختام والهدية'), act('سجل الأحداث', () => log(), 'مين عمل إيه وإمتى'),
-    shop.status !== 'suspended' && act(shop.status === 'paused' ? 'شغّل المحل' : 'وقّف المحل', pause, shop.status === 'paused' ? 'الكروت ترجع تشتغل' : 'الكروت تقف مؤقتًا والأختام محفوظة'), me.can_create && act('محل جديد', () => make(true)), me.admin && act('إدارة مطل', studio)),
+    shop.status !== 'suspended' && act(shop.status === 'paused' ? 'شغّل المحل' : 'وقّف المحل', pause, shop.status === 'paused' ? 'الكروت ترجع تشتغل' : 'الكروت تقف مؤقتًا والأختام محفوظة'), me.can_create && act('محل جديد', () => make(true)), me.admin && !ADMIN && act('إدارة مطل', () => { location.href = '/card/admin'; }, 'كل المحلات والعملاء')),
   el('div', { class: 'foot' }, el('bdi', {}, me.email), el('button', { class: 'txt', onclick: async () => { mine.stop(); await (await db()).auth.signOut({ scope: 'local' }).catch(() => {}); signIn(); } }, 'اخرج'))));
 // ===== the cashier: one link to send and one number to say. The link opens the customers page and nothing more, and never works without the number =====
 async function code(what) {
@@ -65,11 +67,11 @@ function cashier() {
     qr, el('p', { class: 'sub' }, 'أو خليه يمسح الصورة دي بموبايله.')));
 }
 const mine = desk({
-  root, say, shop: () => shop, send: (path, body) => api(path, { shop: shop.id, ...body }), nav: homeLink, extra: [['cashier', 'الكاشير', cashier], ['settings', 'إعدادات', settings]],
-  above: () => [me.shops.length > 1 && el('div', { class: 'shops kinds' }, me.shops.map(s => el('button', { 'aria-pressed': String(s === shop), onclick: () => { shop = s; store.set('shop', s.id); mine.go(); } }, s.name))),
-    shop.status === 'paused' && el('p', { class: 'state' }, 'المحل واقف: الزباين والكاشير مش هيقدروا يفتحوا. الأختام محفوظة.'), shop.status === 'suspended' && el('p', { class: 'state' }, SAY.suspended)],
+  root, say, shop: () => shop, send: (path, body) => api(path, { shop: shop.id, ...body }), nav: () => ADMIN ? el('a', { class: 'btn line', href: '#shops' }, 'الإدارة') : homeLink(), extra: [['cashier', 'الكاشير', cashier], ['settings', 'إعدادات', settings]],
+  above: () => [ADMIN && el('p', { class: 'state' }, 'انت فاتح ', el('b', {}, el('bdi', {}, shop.name)), ' من الإدارة. صاحبه: ', el('bdi', {}, shop.email)), me.shops.length > 1 && el('div', { class: 'shops kinds' }, me.shops.map(s => el('button', { 'aria-pressed': String(s === shop), onclick: () => { shop = s; store.set('shop', s.id); mine.go(); } }, s.name))),
+    shop.status === 'paused' && el('p', { class: 'state' }, 'المحل واقف: الزباين والكاشير مش هيقدروا يفتحوا. الأختام محفوظة.'), shop.status === 'suspended' && el('p', { class: 'state' }, ADMIN ? 'المحل ده موقوف من الإدارة.' : SAY.suspended)],
 });
-const page = mine.page, swap = s => { me.shops[me.shops.findIndex(x => x.id === s.id)] = shop = s; };
+const page = mine.page, swap = s => { s.email = shop.email; me.shops[me.shops.findIndex(x => x.id === s.id)] = shop = s; };
 
 // ===== the log: who did what, this shop only =====
 const DID = { stamp: e => stampsWord(e.count) + ' لـ ', undo: e => 'إلغاء ' + stampsWord(e.count) + ' من كارت ', reward: () => 'تسليم الهدية لـ ', new: () => 'كارت جديد لـ ', in: () => 'دخول صفحة الكاشير', out: () => 'خروج من صفحة الكاشير', shop: () => 'إنشاء المحل', edit: () => 'تعديل الكارت', code: () => 'كود كاشير جديد', stop: () => 'إيقاف كود الكاشير', start: () => 'تشغيل كود الكاشير', pause: () => 'إيقاف المحل', resume: () => 'تشغيل المحل', take: () => 'شال ختم من ', zero: () => 'بدأ من الأول لـ ', gone: () => 'مسح ', back: () => 'رجّع ' };
@@ -100,14 +102,8 @@ function edit() {
 }
 const paper = () => page(el('section', { class: 'box one-page' }, el('h1', {}, 'اطبع الكود'), el('p', {}, 'الكود ده بيفتح كارت جديد بس. محدش يقدر يختم بيه لنفسه.'), el('div', { class: 'go' }, printer('counter', 'كارت A5 للكاونتر', 'btn'), printer('poster', 'بوستر A4 للحيطة')), el('ul', { class: 'lines' }, link('رابط فتح كارت جديد', url('c'), 'لينك الكارت اتنسخ.'))));
 
-// ===== the studio's own view =====
-async function studio() {
-  const auth = await bearer(), r = await call('a/info', {}, auth); if (r.error) return toast(say(r.error));
-  const get = async day => { const x = await fetch(API + '/api/a/copy', { method: 'POST', headers: { 'content-type': 'application/json', authorization: await bearer() }, body: JSON.stringify({ day }) }).catch(() => null); if (!x?.ok) return toast('النسخة ما نزلتش. جرّب تاني.'); const a = el('a', { href: URL.createObjectURL(await x.blob()), download: `card-${day}.json` }); a.click(); };
-  page(el('section', { class: 'box one-page wide' }, el('h1', {}, 'إدارة مطل لويلتي كارد'),
-    el('div', {}, el('h2', {}, 'أخطاء آخر 30 يوم'), r.errors.length ? el('ul', { class: 'lines' }, r.errors.map(x => el('li', {}, el('bdi', { dir: 'ltr' }, `${x.place}: ${x.code}`), el('small', {}, `${x.n} مرة، آخرها ${when(x.at)}`)))) : el('p', {}, 'مفيش أخطاء.')),
-    el('div', {}, el('h2', {}, 'المحلات'), el('ul', { class: 'lines' }, r.shops.map(s => el('li', {}, el('span', {}, el('bdi', {}, s.name), ` (${s.cards} كارت)`), el('button', { class: 'btn line', onclick: async () => { const on = s.status !== 'suspended'; if (!await ask({ title: `${on ? 'توقف' : 'تشغّل'} ${s.name}؟`, yes: on ? 'وقّف' : 'شغّل' })) return; await call('a/suspend', { slug: s.slug, on }, await bearer()); studio(); } }, s.status === 'suspended' ? 'شغّل' : 'وقّف'))))),
-    r.wallet?.apple_ends && Date.parse(r.wallet.apple_ends) - Date.now() < 30 * 864e5 && el('div', {}, el('h2', {}, 'شهادة Apple Wallet'), el('p', { class: 'state' }, `بتنتهي يوم ${r.wallet.apple_ends}. جدّدها قبلها، وإلا الكروت مش هتتحدّث. الخطوات في ملف wallet.md.`)),
-    el('div', {}, el('h2', {}, 'النسخ الاحتياطية'), el('p', {}, 'نسخة كل يوم، بتفضل 14 يوم.'), el('ul', { class: 'lines' }, r.copies.map(day => el('li', {}, el('bdi', {}, day), el('button', { class: 'btn line', onclick: () => get(day) }, 'نزّلها')))), el('div', { class: 'go' }, el('button', { class: 'btn', onclick: async () => { const x = await call('a/copy-now', {}, await bearer()); toast(x.day ? 'النسخة اتعملت.' : say(x.error)); studio(); } }, 'اعمل نسخة دلوقتي')))));
-}
+const board = ADMIN && studio({
+  mine, say, line, when, top, home: homeLink, api: async (path, body) => { const r = await call('a/' + path, body, await bearer().catch(() => '')); if (r.error === 'not_signed_in') signIn(); return r; },
+  open: async (r, code) => { shop = { ...r.shop, email: r.email }; me.shops = [shop]; me.can_create = false; mine.go('people'); if (code) { const x = await api('person', { shop: shop.id, code }); x.error ? toast(say(x.error)) : mine.person(x.card, x.token); } },
+});
 hasSession() ? load() : signIn();

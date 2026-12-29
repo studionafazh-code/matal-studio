@@ -234,3 +234,28 @@ test('مسح زبون: يختفي من كل مكان، وصاحب المحل ب�
   await cool(h); await stamp(s, h, 3); await cool(h); await stamp(s, h, 1); const f = await now(h); assert.equal(f.status, 'complete'); await call('card_person_remove', [G, s.id, f.code], s.uid); const e2 = (await call('card_history', [G, s.id, null, ''], s.uid)).events.find(x => x.kind === 'gone'); assert.equal((await call('card_person_back', [G, s.id, e2.id], s.uid)).card.status, 'complete');
   for (const fn of ['card_till_remove', 'card_person_remove', 'card_person_back']) assert.ok(fn); assert.equal((await q("select has_table_privilege('anon','public.cards','select') a"))[0].a, false);
 });
+test('الإدارة: تشوف وتوقّف وترجّع أي محل وأي عميل، وغير الأدمن مرفوض', async () => {
+  const a = await shop(), b = await shop(), h = await card(a, 'منى'), boss = (await q("insert into auth.users(email) values('chief@x.com') returning id"))[0].id; await q("insert into card_private.admins values('chief@x.com')"); await scan(a, h); await press(a.ses, await now(h));
+  const C = [['card_admin_panel', [G]], ['card_admin_shop', [G, a.id]], ['card_admin_people', [G, '']], ['card_admin_log', [G, null]], ['card_admin_do', [G, a.id, 'stop', '']], ['card_admin_client', [G, a.uid, 'stop', null]]];
+  for (const [f, x] of C) { await err(call(f, x, b.uid), 'forbidden'); await err(call(f, x), 'not_signed_in'); await err(call(f, ['wrong', ...x.slice(1)], boss), 'forbidden'); }
+  assert.equal((await q("select has_table_privilege('anon','card_private.clients','select') or has_table_privilege('authenticated','card_private.clients','select') x"))[0].x, false);
+  const panel = () => call('card_admin_panel', [G], boss), row = async (s = a) => (await panel()).shops.find(x => x.id === s.id), cl = async (s = a) => (await panel()).clients.find(x => x.id === s.uid);
+  assert.deepEqual([(await row()).cards, (await row()).status, (await cl()).shops, (await cl()).max], [1, 'active', 1, 3]); assert.equal((await call('card_admin_people', [G, 'منى'], boss)).list.some(x => x.shop === a.id && x.stamps === 1), true);
+  // inside a shop the studio has the owner's tools, and its name is on what it does. Another owner still has none
+  const c = await now(h); await call('card_person_set', [G, a.id, c.code, 'take'], boss); await err(call('card_person_set', [G, a.id, c.code, 'take'], b.uid), 'not_yours');
+  let ev = (await call('card_history', [G, a.id, null, ''], a.uid)).events[0]; assert.deepEqual([ev.kind, ev.who], ['take', 'مطل ستوديو']); await call('card_person_set', [G, a.id, c.code, 'add'], a.uid); ev = (await call('card_admin_log', [G, null], boss)).events[0]; assert.deepEqual([ev.who, ev.shop], ['صاحب المحل', a.id]);
+  // stop a shop
+  const go = (what, s = a) => call('card_admin_do', [G, s.id, what, 'سبب'], boss); await go('stop'); assert.equal((await call('card_shop', [G, a.slug])).error, 'no_shop'); await err(call('card_staff_me', [G, a.ses]), 'no_shop'); await err(call('card_pause', [G, a.id, false], a.uid), 'suspended');
+  assert.equal((await call('card_history', [G, a.id, null, ''], a.uid)).events[0].note, 'سبب'); await go('start'); assert.equal((await call('card_shop', [G, a.slug])).shop.slug, a.slug);
+  // remove a shop and bring it back exactly
+  await call('card_pause', [G, a.id, true], a.uid); const was = await q('select * from public.cards where shop_id=$1', [a.id]); await go('remove'); await go('remove'); assert.equal((await call('card_owner', [G], a.uid)).shops.length, 0); await err(call('card_people', [G, a.id, ''], a.uid), 'not_yours'); assert.ok((await row()).gone); assert.equal((await call('card_admin_people', [G, 'منى'], boss)).list.some(x => x.shop === a.id), false);
+  await go('back'); assert.deepEqual([(await row()).status, (await row()).gone], ['paused', null]); assert.deepEqual(await q('select * from public.cards where shop_id=$1', [a.id]), was); await call('card_pause', [G, a.id, false], a.uid);
+  // stop a client: no way in, all shops closed, and each returns to what it was
+  const m = (d, s = a, n = null) => call('card_admin_client', [G, s.uid, d, n], boss), two = (await call('card_create', [G, { name: 'فرع تاني', slug: a.slug + '-b', kind: 'cafe', color: '#7a3b2e', stamp: 'cup', goal: 6, reward: 'قهوة' }], a.uid)).shop; await call('card_pause', [G, two.id, true], a.uid);
+  await m('stop'); await m('stop'); await err(call('card_owner', [G], a.uid), 'banned'); assert.equal((await call('card_shop', [G, a.slug])).error, 'no_shop'); await err(go('start'), 'owner_blocked'); assert.ok((await cl()).blocked); await go('remove', two); await err(go('back', two), 'owner_blocked');
+  await m('start'); await go('back', two); assert.deepEqual([(await row()).status, (await row(two)).status], ['active', 'paused']); assert.equal((await call('card_owner', [G], a.uid)).shops.length, 2);
+  await m('limit', a, 2); assert.equal((await call('card_owner', [G], a.uid)).can_create, false); await err(call('card_create', [G, { name: 'فرع', slug: a.slug + '-c', kind: 'cafe', color: '#7a3b2e', stamp: 'cup', goal: 6, reward: 'قهوة' }], a.uid), 'shops_full'); await err(m('limit', a, 51), 'bad_request'); await err(m('limit'), 'bad_request');
+  // never another admin, never somebody who is not a client, and the name cannot be taken by a cashier
+  const d = await shop(); await q('insert into card_private.admins select lower(email) from auth.users where id=$1', [d.uid]); await err(m('stop', d), 'admin_ban'); await err(m('stop', { uid: boss }), 'no_client'); await err(go('explode'), 'bad_request');
+  await q('delete from card_private.admins where email in (select lower(email) from auth.users where id=any($1))', [[d.uid, boss]]); await err(panel(), 'forbidden');
+});

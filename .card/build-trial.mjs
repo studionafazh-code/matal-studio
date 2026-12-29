@@ -9,7 +9,7 @@ const edit = (f, fn) => { const p = join(out, f), a = readFileSync(p, 'utf8'), b
 const one = (s, re, v) => { if (!re.test(s)) throw new Error('missing ' + re); return s.replace(re, v); };
 edit('card/assets/config.js', s => one(one(one(one(one(s, /HOME = '[^']+'/, "HOME = location.origin + '/card'"), /API = '[^']+'/, 'API = location.origin'), /SB_URL = '[^']+'/, `SB_URL = '${SB}'`), /SB_KEY = '[^']+'/, `SB_KEY = '${KEY}'`), /AUTH = '[^']+'/, "AUTH = 'matalcard_trial_auth'"));
 
-for (const f of ['card/app.html', 'card/index.html']) edit(f, s => s.replaceAll('https://uozhjhdulsllldgihyzb.supabase.co', SB));
+for (const f of ['card/app.html', 'card/admin.html', 'card/index.html']) edit(f, s => s.replaceAll('https://uozhjhdulsllldgihyzb.supabase.co', SB));
 // The pages travel inside the server's own file, so one upload carries everything
 const TYPE = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8' }, files = {};
 (function walk(d) { for (const f of readdirSync(d)) { const p = join(d, f), t = TYPE[f.split('.').pop()]; if (statSync(p).isDirectory()) walk(p); else if (t) files['/' + relative(out, p)] = /^(text|image\/svg)/.test(t) ? [t, readFileSync(p, 'utf8')] : [t, readFileSync(p).toString('base64'), 1]; } })(out);
