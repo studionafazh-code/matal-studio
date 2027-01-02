@@ -11,6 +11,7 @@ import { draft as made, photos } from './draft.js';
 import { starter } from './start.js';
 import { lines, blank, count, estimate, put, payload, used } from './lines.js';
 import { questions } from './questions.js';
+import { ordersPage } from './orders.js';
 
 const $ = id => document.getElementById(id), app = $('app'), rail = $('rail');
 let me, r, menu, dirty = false, tab = 'menu', refresh = () => {}, fresh = '';
@@ -23,6 +24,7 @@ const ERR = {
   no_links: 'مينفعش تكتب روابط في الأسماء أو الوصف.', conflict: 'المنيو اتعدّل من جهاز تاني. حدّث الصفحة عشان تشوف آخر نسخة، وبعدها عدّل.',
   too_many_items: 'وصلت للحد الأقصى للأصناف.', too_many_categories: 'وصلت للحد الأقصى للأقسام.', bad_menu: 'فيه صنف اسمه أو سعره ناقص.', not_signed_in: 'جلستك خلصت. سجّل دخول تاني.', not_yours: 'المطعم ده مش على حسابك.', suspended: 'المطعم ده متوقف من الإدارة، فمينفعش تمسحه. كلّم مطل استوديو.', forbidden: 'مش مسموح.', banned: 'حسابك محظور من إدارة الموقع.',
   need_radius: 'اكتب بتوصّل لحد كام كيلو.', need_zone: 'اختار منطقة المطعم من القايمة.', need_service: 'اختار بتقدّم الأكل إزاي، واحدة على الأقل.', bad_map: 'لينك الخريطة لازم يكون من Google Maps ويبدأ بـ https://', place_phone: 'الرقم في العنوان ليه خانة لوحده تحت.', slug_locked: 'الرابط اتقفل عشان الكود المطبوع يفضل شغال.', gone: 'مدة الرجوع خلصت، والمطعم اتمسح نهائي.',
+  no_way: 'مطعمك متسجل توصيل بس، والطلب من المنيو لسه بيشتغل للأكل في المكان والاستلام.',
   bad_contact: 'رقم أو لينك الطلب مش مظبوط. اكتب رقم، أو لينك كامل بيبدأ بـ https://',
   admin_ban: 'مينفعش تحظر أدمن.', no_client: 'مفيش عميل بالإيميل ده.', bad_limit: 'الأرقام مش مظبوطة. المطاعم من 0 لـ 50، والأكواد من 1 لـ 20.', bad_notice: 'راجع العنوان، ومتزودش الكلام عن 600 حرف.',
 };
@@ -116,7 +118,7 @@ async function route() {
   if (name !== 'r') r = menu = null;
   shown = location.hash || '#/'; if (name === 'r' && !t) shown = `#/r/${slug}/menu`;
   drawRail(name); app.removeAttribute('aria-busy');
-  if (x) { pick(x); tab = ['menu', 'qr', 'info', 'kefak'].includes(t) ? t : 'menu'; board(); } else ({ home, start, account, inbox, all: () => admin(slug) })[name]();
+  if (x) { pick(x); tab = ['menu', 'qr', 'info', 'kefak', 'orders'].includes(t) ? t : 'menu'; board(); } else ({ home, start, account, inbox, all: () => admin(slug) })[name]();
   document.title = `${x ? x.name : { home: 'مطاعمي', start: 'منيو جديد', account: 'حسابي', inbox: 'الإشعارات', all: 'لوحة التحكم' }[name]} | مطل منيو`;
   scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -268,8 +270,8 @@ function board() {
   Object.assign(board, { save, btn, box });
   board.status = () => status.replaceChildren(r.status !== 'active' ? el('p', { class: 'note' }, 'المنيو متوقف من الإدارة. كلّم مطل استوديو عشان يرجع.') : live() ? '' : el('p', { class: 'note' }, `المنيو لسه مش ظاهر للزباين. محتاج ${me.min_items} أصناف على الأقل، وعندك ${r.item_count}.`));
   const home = tab === 'menu', back = home ? me.restaurants.length > 1 && el('a', { class: 'back', href: '#/mine' }, svg('back'), 'مطاعمي') : el('a', { class: 'back', href: `#/r/${r.slug}/menu` }, svg('back'), r.name);
-  app.replaceChildren(...[back, home && el('div', { class: 'head' }, el('h1', {}, r.name), el('div', { class: 'acts-b two-b' }, el('a', { class: 'btn', href: `#/r/${r.slug}/qr` }, 'الكود'), el('a', { class: 'btn line', href: `#/r/${r.slug}/info` }, 'بيانات المطعم'))), status, box, save].filter(Boolean));
-  board.status(); refresh = () => {}; ({ menu: editor, qr, info, kefak: place })[tab](box);
+  app.replaceChildren(...[back, home && el('div', { class: 'head' }, el('h1', {}, r.name), el('div', { class: 'acts-b two-b' }, el('a', { class: 'btn', href: `#/r/${r.slug}/qr` }, 'الكود'), live() && el('a', { class: 'btn line', href: `#/r/${r.slug}/orders` }, 'الطلبات'), el('a', { class: 'btn line', href: `#/r/${r.slug}/info` }, 'بيانات المطعم'))), status, box, save].filter(Boolean));
+  board.status(); refresh = () => {}; ({ menu: editor, qr, info, kefak: place, orders: b => ordersPage(b, { r, call, toast, menuUrl: url() }) })[tab](box);
 }
 const touch = () => { dirty = true; draft.put(); board.save.classList.add('on'); refresh(); };
 addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });

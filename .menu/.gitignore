@@ -3,3 +3,4 @@ dist/
 server/worker.js
 .wrangler/
 node_modules/
+demo/

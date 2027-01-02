@@ -15,11 +15,14 @@ if (d.state === 'live') {
   // counted once by the server; a refresh or a shared link should not carry it
   if (q.has('k')) { q.delete('k'); history.replaceState(null, '', location.pathname + (q.size ? '?' + q : '')); }
   renderMenu(root, d, { picked });
+  const css = h => new Promise(ok => { const l = el('link', { rel: 'stylesheet', href: h, onload: ok, onerror: ok }); const m = document.head.querySelector('link[href$="/assets/matal.css"]'); m ? m.before(l) : document.head.append(l); }); // the identity file stays last
+  // a shop that takes orders from its menu. If this part does not load, the menu is still a menu
+  let cart; if (d.orders) try { const [{ mountCart }] = await Promise.all([import('./cart.js'), css(BASE + '/assets/cart.css')]); cart = mountCart(root, d, { table: q.get('t') }); } catch {}
   // the chosen meal stays in sight: its total, the way to reach the restaurant, and the way back
   const strip = (p, back) => {
     root.querySelector('.mnu-strip')?.remove(); const items = d.menu.flatMap(c => c.items).filter(i => p[i.id]).map(i => ({ name: i.name, qty: p[i.id], line: Math.round(i.price * 1000) * p[i.id] / 1000 })); if (!items.length) return;
     const total = Math.round(items.reduce((n, i) => n + i.line * 1000, 0)) / 1000, call = contact({ restaurant: d.name, contact: d.contact, items, total }, d.currency); let at = ''; try { at = JSON.parse(sessionStorage[KEY + 'talk']).at || ''; } catch {}
-    root.append(el('aside', { class: 'mnu-strip', 'aria-label': 'الأكلة اللي اخترناها' }, el('p', {}, 'الإجمالي ', el('b', {}, cash(total, d.currency))), call && el('a', { class: 'go', href: call.href, ...(call.out && { target: '_blank', rel: 'noopener noreferrer' }) }, call.t), back && el('a', { href: BASE + '/kefak' + at }, 'رجوع للأكلات')));
+    root.append(el('aside', { class: 'mnu-strip', 'aria-label': 'الأكلة اللي اخترناها' }, el('p', {}, 'الإجمالي ', el('b', {}, cash(total, d.currency))), cart ? el('button', { class: 'go', type: 'button', onclick: () => { cart.add(p); root.querySelector('.mnu-strip')?.remove(); } }, 'ضيفهم للسلة') : call && el('a', { class: 'go', href: call.href, ...(call.out && { target: '_blank', rel: 'noopener noreferrer' }) }, call.t), back && el('a', { href: BASE + '/kefak' + at }, 'رجوع للأكلات')));
   };
   strip(picked, true); root.querySelector('.picked')?.scrollIntoView({ block: 'center' });
 
@@ -35,7 +38,6 @@ if (d.state === 'live') {
   const fold = f => { if (!side) return; const small = innerWidth < 900; side.classList.toggle('fold', f && small); side.querySelector('.sd-fold').setAttribute('aria-expanded', String(!side.classList.contains('fold'))); };
   const show = on => { side.hidden = !on; document.documentElement.classList.toggle('with-side', on); if (on) fold(false); names(); (on ? side.querySelector('.sd-x') : btn).focus({ preventScroll: true }); };
   const swap = () => talk && talk.scope(talk.s.r === null ? d.slug : null);
-  const css = h => new Promise(ok => { const l = el('link', { rel: 'stylesheet', href: h, onload: ok, onerror: ok }); const m = document.head.querySelector('link[href$="/assets/matal.css"]'); m ? m.before(l) : document.head.append(l); }); // the identity file stays last
   async function start() {
     if (side) return side.hidden ? show(true) : swap();
     const box = el('div', { class: 'sd-b' }, el('p', { class: 'load' }, 'ثواني وأكون معاك…')), f = el('button', { class: 'sd-fold', type: 'button', onclick: () => fold(!side.classList.contains('fold')) }, el('b', {}, 'كيفك'), el('span', {}, 'بيختارلك الأكل'));

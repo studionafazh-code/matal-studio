@@ -9,7 +9,7 @@ http.createServer(async (req, res) => {
   try {
     const fn = url.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/)?.[1];
     if (fn) {
-      const uid = (req.headers.authorization || '').match(/^Bearer h\.[^.]+\.([0-9a-f-]{36})$/)?.[1], c = await pool.connect(), v = (k, x) => k === 'p_menu' || (x && typeof x === 'object' && !Array.isArray(x)) ? JSON.stringify(x) : x;
+      const uid = (req.headers.authorization || '').match(/^Bearer h\.[^.]+\.([0-9a-f-]{36})$/)?.[1], c = await pool.connect(), v = (k, x) => k === 'p_menu' || k === 'p_items' || (x && typeof x === 'object' && !Array.isArray(x)) ? JSON.stringify(x) : x;
       try { await c.query('begin'); await c.query("select set_config('test.uid',$1,true)", [uid || '']); await c.query(`set local role ${uid ? 'authenticated' : 'anon'}`); const k = Object.keys(b), r = await c.query(`select public.${fn}(${k.map((x, i) => `${x}=>$${i + 1}`).join(',')}) r`, k.map(x => v(x, b[x]))); await c.query('commit'); return send(r.rows[0].r); }
       catch (e) { await c.query('rollback'); return send({ message: e.message, code: e.code }, 400); } finally { c.release(); }
     }

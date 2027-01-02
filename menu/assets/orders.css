@@ -1,0 +1,10 @@
+/* the shop's orders screen, read from a step away */
+.ord-h{align-items:center}.ord-c{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;align-items:start;margin-block:1rem}.ord-c section{display:grid;gap:.8rem}.ord-c h2{font-size:1.1rem;display:flex;align-items:center;gap:.5em}.ord-c h2 span{background:var(--navy);color:#fff;border-radius:99px;min-width:1.9em;text-align:center;font-size:.9rem;padding:.1em .5em}
+.ord{background:var(--card);border:1px solid var(--edge);border-top:5px solid var(--gold);border-radius:20px;padding:1rem;display:grid;gap:.6rem}.ord.accepted{border-top-color:var(--navy)}.ord.ready{border-top-color:var(--green)}.ord.late{border-color:#b5472f;background:#fcf3ee}
+.ord header{display:flex;align-items:center;gap:.8rem}.ord header>b{font-size:2.3rem;line-height:1;font-weight:700}.ord header span{font-weight:700;flex:1;min-width:0;overflow-wrap:anywhere}.ord header small{display:block;font-weight:400;color:var(--muted)}.ord time{color:var(--muted);font-size:.88rem;white-space:nowrap}.ord.late time{color:#9a4327;font-weight:700}
+.ord ul{list-style:none;margin:0;padding:0;font-size:1.08rem}.ord li{overflow-wrap:anywhere;padding:.12rem 0}.ord-n{background:#f8ecd8;border-radius:12px;padding:.5rem .8rem;font-weight:600;overflow-wrap:anywhere}.ord-t{font-weight:700}
+.ord-b{display:flex;align-items:center;gap:.9rem}.ord-b .btn{flex:1;min-height:52px}.ord-b .txt{min-height:44px}
+.ord-p,.ord-s{margin-top:1rem}.ord-p summary,.ord-s summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}.ord-p ul{list-style:none;margin:0;padding:0}.ord-p li{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .9rem;border-top:1px solid var(--line);padding:.5rem 0}.ord-p li span:nth-child(2){flex:1;min-width:10em}.ord-p small{color:var(--muted)}.ord-s[open]{display:grid;gap:.8rem}
+.ord-off{text-align:center}.note.bad{background:#fcf3ee;color:#9a4327;font-weight:700}
+@media(max-width:900px){.ord-c{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){.two-b .btn{flex:1 1 auto;padding-inline:.9em;white-space:nowrap}}

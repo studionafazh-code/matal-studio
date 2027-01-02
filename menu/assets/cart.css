@@ -1,0 +1,24 @@
+/* ordering from the menu: the buttons beside each dish, the bar under the menu, and the sheet */
+.qty-w{display:flex;justify-content:flex-end;margin-top:.35em}
+.qty{display:inline-flex;align-items:center;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff}
+.qty.on{box-shadow:inset 0 0 0 1.5px var(--gold)}
+.qty button{min-width:44px;min-height:44px;border:0;background:none;font-weight:700;border-radius:99px;padding:0 .9em;color:var(--navy)}
+.qty.on button{padding:0;font-size:1.25rem}.qty button:hover{background:rgb(204 169 125/.2)}.qty b{min-width:1.7em;text-align:center}
+.cart-bar{position:sticky;bottom:0;z-index:4;display:flex;gap:.6rem;padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom));background:var(--card);border-top:3px solid var(--gold)}
+.cart-bar button{flex:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 .6rem;min-height:52px;border:0;border-radius:18px;padding:.3rem 1.1rem;font-weight:600;text-align:start}
+.cart-bar .go{background:var(--gold);color:var(--night)}.cart-bar .mine{background:var(--navy);color:#fff}.cart-bar .mine.ready{background:var(--green)}.cart-bar b{font-weight:700}
+.cart{border:0;padding:0;margin:auto auto 0;width:min(560px,100vw);max-width:100vw;max-height:92dvh;overflow:auto;border-radius:24px 24px 0 0;background:var(--card);color:var(--navy);border-top:3px solid var(--gold)}
+.cart::backdrop{background:rgb(21 26 36/.72)}.cart[open]{animation:cart .25s cubic-bezier(.2,.9,.3,1)}@keyframes cart{0%{transform:translateY(40%);opacity:0}}
+@media(min-width:700px){.cart{margin:auto;border-radius:24px}}
+.cart-h{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:.8rem 1.2rem .4rem;background:var(--card)}.cart-h h2{font-size:1.35rem}.cart-h h2:focus{outline:0}.cart-h .x{width:44px;height:44px;border:0;background:none;font-size:1.7rem;line-height:1}
+.cart form,.cart-o{display:grid;gap:.9rem;padding:.2rem 1.2rem calc(1.3rem + env(safe-area-inset-bottom))}
+.cart ul,.cart ol{list-style:none;margin:0;padding:0}.cart-l li{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.55rem 0;border-bottom:1px solid var(--line)}.cart-l .n{font-weight:600;min-width:0;overflow-wrap:anywhere}.cart-l small{display:block;color:var(--muted);font-weight:400}.cart-l .qty{flex:none}
+.cart-sum{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}.cart-sum b{font-size:1.35rem}
+.cart-w{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;border:0;margin:0;padding:0}.cart-w legend{font-weight:600;margin-bottom:.35rem;padding:0}.cart-w label{position:relative}.cart-w input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.cart-w span{display:grid;place-items:center;min-height:50px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);background:#fff;font-weight:600}.cart-w input:checked+span{background:var(--navy);color:#fff;box-shadow:none}.cart-w input:focus-visible+span{outline:3px solid #b07f45;outline-offset:3px}
+.cart-f{display:grid;gap:.8rem}.cart .msg{color:#9a4327}.cart .msg:empty{display:none}.cart .muted{color:var(--muted);font-size:.92rem;text-align:center}.cart form .btn{min-height:54px}
+.cart-o{text-align:center}.cart-o .num{display:grid;justify-items:center;color:var(--muted)}.cart-o .num b{font-size:3.6rem;line-height:1.1;font-weight:700;color:var(--navy)}.cart-o h3{font-size:1.3rem}.cart-o.ready h3{color:var(--green)}.cart-o.rejected h3{color:#9a4327}
+.cart-o .note{background:#f8ecd8;border-radius:14px;padding:.6rem .9rem}.cart-s{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;font-size:.88rem;color:var(--muted)}.cart-s li{border-top:5px solid var(--line);padding-top:.3rem}.cart-s .on{border-color:var(--gold);color:var(--navy);font-weight:600}.cart-o.ready .cart-s .on{border-color:var(--green)}
+.cart-i{text-align:start}.cart-i li{display:flex;justify-content:space-between;gap:1rem;padding:.3rem 0}.cart-o .ask-b{justify-content:center}.cart-o .ask-b .txt{flex-basis:100%;min-height:44px}
+.mnu-strip .go{border:0;min-height:44px;font-weight:700}
+@media(max-width:899px){html.with-side .cart-bar{bottom:64px}}
